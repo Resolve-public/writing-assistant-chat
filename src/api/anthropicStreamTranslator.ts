@@ -1,5 +1,6 @@
 import type {
   AssistantReplayEvidence,
+  AnthropicReplayCapsule,
   ProviderReplayCapsule,
   ProviderTurnCapabilities,
 } from "../shared/types";
@@ -48,7 +49,7 @@ export class AnthropicStreamTranslator {
   private cacheReadInputTokens: number | undefined;
   private stopReason: StopReason = "unknown";
   private readonly pendingThinking = new Map<number, PendingThinking>();
-  private readonly thinkingBlocks: ProviderReplayCapsule["thinkingBlocks"] = [];
+  private readonly thinkingBlocks: AnthropicReplayCapsule["thinkingBlocks"] = [];
   private capsuleInvalid = false;
 
   constructor(options: AnthropicStreamTranslatorOptions) {

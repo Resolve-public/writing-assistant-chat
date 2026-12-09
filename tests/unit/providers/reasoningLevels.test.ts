@@ -62,8 +62,33 @@ describe("resolveReasoningLevels", () => {
     expect(resolveReasoningLevels(model("anthropic"))).toEqual(["off", "low", "medium", "high"]);
   });
 
-  it("keeps the historical off..on vocabulary for OpenAI", () => {
-    expect(resolveReasoningLevels(model("openai"))).toEqual(["off", "low", "medium", "high", "on"]);
+  // Payload fix plan P5: OpenAI levels come from the catalog entry's effort list, mapped to
+  // plugin levels (`none` is `off`, `minimal` has no level), without `max`, which Chat
+  // Completions accepts on no model (M4). No list, or no entry, offers nothing.
+  it("offers an uncatalogued OpenAI model nothing (P4)", () => {
+    expect(resolveReasoningLevels(model("openai"))).toEqual([]);
+  });
+
+  it("maps a catalogued OpenAI model's effort list onto plugin levels", () => {
+    const withEfforts = (reasoningEfforts: CompletionModel["reasoningEfforts"]) => ({
+      ...model("openai"),
+      sampling: false,
+      reasoningEfforts,
+    });
+    expect(
+      resolveReasoningLevels(withEfforts(["none", "low", "medium", "high", "xhigh", "max"])),
+    ).toEqual(["off", "low", "medium", "high", "xhigh"]);
+    expect(resolveReasoningLevels(withEfforts(["minimal", "low", "medium", "high"]))).toEqual([
+      "low", "medium", "high",
+    ]);
+    expect(resolveReasoningLevels(withEfforts([]))).toEqual([]);
+  });
+
+  it("clamps a stored OpenAI level the model no longer offers to the default", () => {
+    const sol = { ...model("openai"), reasoningEfforts: ["low", "medium", "high"] } as CompletionModel;
+    expect(resolveModelReasoning({ [sol.id]: "on" }, sol)).toBeNull();
+    expect(resolveModelReasoning({ [sol.id]: "max" }, sol)).toBeNull();
+    expect(resolveModelReasoning({ [sol.id]: "low" }, sol)).toBe("low");
   });
 
   // The gemma4 jinja incident (2026-07-06): a model whose discovery payload has

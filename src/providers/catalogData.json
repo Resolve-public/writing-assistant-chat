@@ -169,329 +169,641 @@
         "name": "GPT-4.1",
         "role": "completion",
         "contextWindowSize": 1047576,
-        "vision": true
+        "vision": true,
+        "sampling": true
       },
       {
         "modelId": "gpt-4.1-mini",
         "name": "GPT-4.1 Mini",
         "role": "completion",
         "contextWindowSize": 1047576,
-        "vision": true
+        "vision": true,
+        "sampling": true
       },
       {
         "modelId": "gpt-4.1-nano",
         "name": "GPT-4.1 Nano",
         "role": "completion",
         "contextWindowSize": 1047576,
-        "vision": true
+        "vision": true,
+        "sampling": true
       },
       {
         "modelId": "gpt-4o",
         "name": "GPT-4o",
         "role": "completion",
         "contextWindowSize": 128000,
-        "vision": true
+        "vision": true,
+        "sampling": true
       },
       {
         "modelId": "gpt-4o-mini",
         "name": "GPT-4o-mini",
         "role": "completion",
         "contextWindowSize": 128000,
-        "vision": true
+        "vision": true,
+        "sampling": true
       },
       {
         "modelId": "gpt-5",
         "name": "GPT-5",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5-mini",
         "name": "GPT-5 Mini",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5-nano",
         "name": "GPT-5 Nano",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "minimal",
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5-pro",
         "name": "GPT-5 Pro",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5.1",
         "name": "GPT-5.1",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5.1-codex",
         "name": "GPT-5.1-Codex",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5.1-codex-max",
         "name": "GPT-5.1-Codex-Max",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.1-codex-mini",
         "name": "GPT-5.1-Codex-Mini",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high"
+        ]
       },
       {
         "modelId": "gpt-5.2",
         "name": "GPT-5.2",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.2-chat",
         "name": "GPT-5.2 Chat",
         "role": "completion",
         "contextWindowSize": 128000,
-        "vision": true
+        "vision": true,
+        "sampling": false
       },
       {
         "modelId": "gpt-5.2-codex",
         "name": "GPT-5.2-Codex",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.2-pro",
         "name": "GPT-5.2 Pro",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.3-codex",
         "name": "GPT-5.3-Codex",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.4",
         "name": "GPT-5.4",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.4-mini",
         "name": "GPT-5.4 Mini",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.4-nano",
         "name": "GPT-5.4 Nano",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.4-pro",
         "name": "GPT-5.4 Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.5",
         "name": "GPT-5.5",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.5-pro",
         "name": "GPT-5.5 Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "medium",
+          "high",
+          "xhigh"
+        ]
       },
       {
         "modelId": "gpt-5.6-cyber",
         "name": "GPT-5.6 Cyber",
         "role": "completion",
         "contextWindowSize": 400000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-luna",
         "name": "GPT-5.6 Luna",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-luna-pro",
         "name": "GPT-5.6 Luna Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-sol",
         "name": "GPT-5.6 Sol",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-sol-pro",
         "name": "GPT-5.6 Sol Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-terra",
         "name": "GPT-5.6 Terra",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-5.6-terra-pro",
         "name": "GPT-5.6 Terra Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-astra",
         "name": "GPT-6 Astra",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-astra-pro",
         "name": "GPT-6 Astra Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-luna",
         "name": "GPT-6 Luna",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-luna-pro",
         "name": "GPT-6 Luna Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-sol",
         "name": "GPT-6 Sol",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6-sol-pro",
         "name": "GPT-6 Sol Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.1-sol",
         "name": "GPT-6.1 Sol",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.1-sol-pro",
         "name": "GPT-6.1 Sol Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.1-terra",
         "name": "GPT-6.1 Terra",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "none",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.1-terra-pro",
         "name": "GPT-6.1 Terra Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.2-astra",
         "name": "GPT-6.2 Astra",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.2-astra-pro",
         "name": "GPT-6.2 Astra Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.2-sol",
         "name": "GPT-6.2 Sol",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "gpt-6.2-sol-pro",
         "name": "GPT-6.2 Sol Pro",
         "role": "completion",
         "contextWindowSize": 1050000,
-        "vision": true
+        "vision": true,
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "o3",
         "name": "o3",
         "role": "completion",
         "contextWindowSize": 200000,
-        "vision": true
+        "vision": true,
+        "sampling": false
       },
       {
         "modelId": "o3-pro",
         "name": "o3 Pro",
         "role": "completion",
         "contextWindowSize": 200000,
-        "vision": true
+        "vision": true,
+        "sampling": false
       },
       {
         "modelId": "text-embedding-3-large",

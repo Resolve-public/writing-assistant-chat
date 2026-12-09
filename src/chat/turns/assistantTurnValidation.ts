@@ -33,6 +33,14 @@ export const ASSISTANT_TURN_MAX_RESULT_RECORD_CHARS =
 export const ASSISTANT_TURN_MAX_RESULT_DIGEST_CHARS = 2_000;
 export const ASSISTANT_TURN_MAX_ERROR_CONTENT_CHARS = 8_000;
 export const ASSISTANT_TURN_MAX_REPLAY_CAPSULE_CHARS = 128 * 1024;
+/**
+ * OpenAI reasoning capsules carry encrypted items: the largest measured was 23,032
+ * characters, at most two per response (Responses client plan, Stage 0), so this and
+ * {@link OPENAI_MAX_REPLAY_ITEMS} leave about tenfold headroom.
+ */
+export const OPENAI_MAX_REPLAY_CAPSULE_CHARS = 256 * 1024;
+const OPENAI_MAX_REPLAY_ITEMS = 16;
+const MAX_REPLAY_MODEL_CHARS = 512;
 
 const MAX_PROVIDER_MESSAGE_ID_CHARS = 512;
 const MAX_REPLAY_CAPSULE_BLOCKS = 64;
@@ -206,15 +214,97 @@ export function validateProviderReplayCapsule(
   value: unknown,
 ): ProviderReplayCapsuleValidationResult {
   if (!isRecord(value)) return capsuleInvalid("capsule_invalid", "$");
+  if (value.provider === "anthropic") return validateAnthropicCapsule(value);
+  if (value.provider === "openai") return validateOpenAICapsule(value);
+  return capsuleInvalid("capsule_provider_invalid", "provider");
+}
+
+function validateOpenAICapsule(
+  value: Record<string, unknown>,
+): ProviderReplayCapsuleValidationResult {
+  const unexpected = unexpectedField(
+    value,
+    new Set(["provider", "version", "model", "reasoningItems"]),
+  );
+  if (unexpected) return capsuleInvalid("capsule_field_unexpected", unexpected);
+  if (value.version !== 1) {
+    return capsuleInvalid("capsule_version_unsupported", "version");
+  }
+  if (!isBoundedNonEmptyString(value.model, MAX_REPLAY_MODEL_CHARS)) {
+    return capsuleInvalid("capsule_invalid", "model");
+  }
+  if (
+    !Array.isArray(value.reasoningItems) ||
+    value.reasoningItems.length > OPENAI_MAX_REPLAY_ITEMS
+  ) {
+    return capsuleInvalid("capsule_blocks_invalid", "reasoningItems");
+  }
+  const serializedLength = serializedJsonLength(value);
+  if (serializedLength === null || serializedLength > OPENAI_MAX_REPLAY_CAPSULE_CHARS) {
+    return capsuleInvalid("capsule_too_large", "$");
+  }
+
+  const entries = value.reasoningItems as unknown[];
+  let previousPosition = -1;
+  for (let index = 0; index < entries.length; index += 1) {
+    const path = `reasoningItems[${index}]`;
+    const entry: unknown = entries[index];
+    if (!isRecord(entry)) return capsuleInvalid("capsule_block_invalid", path);
+    const entryUnexpected = unexpectedField(entry, new Set(["position", "item"]), path);
+    if (entryUnexpected) return capsuleInvalid("capsule_block_invalid", entryUnexpected);
+    const position = entry.position;
+    if (
+      typeof position !== "number" ||
+      !Number.isInteger(position) ||
+      position <= previousPosition
+    ) {
+      return capsuleInvalid("capsule_block_invalid", `${path}.position`);
+    }
+    previousPosition = position;
+    const itemFailure = openAIReasoningItemFailure(entry.item, `${path}.item`);
+    if (itemFailure) return capsuleInvalid("capsule_block_invalid", itemFailure);
+  }
+
+  return { ok: true, value: value as unknown as ProviderReplayCapsule };
+}
+
+/** The path of the first thing wrong with one reasoning item, or null when it is well formed. */
+function openAIReasoningItemFailure(item: unknown, path: string): string | null {
+  if (!isRecord(item)) return path;
+  const unexpected = unexpectedField(
+    item,
+    new Set(["type", "id", "encrypted_content", "summary", "content"]),
+    path,
+  );
+  if (unexpected) return unexpected;
+  if (item.type !== "reasoning") return `${path}.type`;
+  if (!isBoundedNonEmptyString(item.id, MAX_PROVIDER_MESSAGE_ID_CHARS)) return `${path}.id`;
+  if (!isBoundedNonEmptyString(item.encrypted_content, OPENAI_MAX_REPLAY_CAPSULE_CHARS)) {
+    return `${path}.encrypted_content`;
+  }
+  const textParts = (parts: unknown, type: string | null): boolean =>
+    Array.isArray(parts) &&
+    parts.every(
+      (part) =>
+        isRecord(part) &&
+        unexpectedField(part, new Set(["type", "text"])) === null &&
+        typeof part.text === "string" &&
+        (type === null ? typeof part.type === "string" : part.type === type),
+    );
+  if (!textParts(item.summary, "summary_text")) return `${path}.summary`;
+  if (!textParts(item.content, null)) return `${path}.content`;
+  return null;
+}
+
+function validateAnthropicCapsule(
+  value: Record<string, unknown>,
+): ProviderReplayCapsuleValidationResult {
   const unexpected = unexpectedField(
     value,
     new Set(["provider", "version", "thinkingBlocks"]),
   );
   if (unexpected) {
     return capsuleInvalid("capsule_field_unexpected", unexpected);
-  }
-  if (value.provider !== "anthropic") {
-    return capsuleInvalid("capsule_provider_invalid", "provider");
   }
   if (value.version !== 1) {
     return capsuleInvalid("capsule_version_unsupported", "version");

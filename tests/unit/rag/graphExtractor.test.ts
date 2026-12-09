@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { parseExtractionResponse } from "../../../src/rag/graph/extractor";
+import { EXTRACTION_PARAMS, parseExtractionResponse } from "../../../src/rag/graph/extractor";
 
 describe("parseExtractionResponse", () => {
   test("parses valid JSON response", () => {
@@ -120,5 +120,13 @@ That's all I found.`;
     expect(result).not.toBeNull();
     expect(result!.entities).toHaveLength(0);
     expect(result!.relationships).toHaveLength(0);
+  });
+});
+
+// Payload fix plan Q3: extraction output must not be spent on reasoning at a model's default.
+describe("EXTRACTION_PARAMS", () => {
+  test("asks for the model's lowest reasoning effort", () => {
+    expect(EXTRACTION_PARAMS.lowestEffort).toBe(true);
+    expect(EXTRACTION_PARAMS.reasoning).toBeNull();
   });
 });

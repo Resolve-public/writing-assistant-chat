@@ -128,7 +128,24 @@ export interface CompletionModel {
   trainedForToolUse?: boolean;
   /** Whether the model supports vision (image input). */
   vision?: boolean;
+  /**
+   * OpenAI only, from the catalog: whether the model takes sampling parameters
+   * (`temperature`, `top_p`). Absent means unknown, and the request omits them.
+   */
+  sampling?: boolean;
+  /**
+   * OpenAI only, from the catalog: the effort values the model accepts, in ladder order and
+   * in the API's own vocabulary. Absent means none known, so no level is offered or sent.
+   */
+  reasoningEfforts?: ApiReasoningEffort[];
 }
+
+/**
+ * A provider API's own reasoning-effort vocabulary, in ladder order (OpenAI's, which LM
+ * Studio's compat endpoint shares up to `xhigh`). Distinct from {@link ReasoningLevel}, the
+ * plugin's vocabulary: `none` is the plugin's `off`, and `minimal` has no plugin level.
+ */
+export type ApiReasoningEffort = "none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
 /** A named, provider-scoped set of sampling and behavior overrides. */
 export interface ProviderProfile {
@@ -488,13 +505,42 @@ export interface AssistantToolCallItem {
   captureEvidence?: ProviderItemCaptureEvidence;
 }
 
-export type ProviderReplayCapsule = {
+/**
+ * Provider-private data an assistant emission must send back on later requests, kept
+ * verbatim, never rendered or logged. One variant per wire format, discriminated by
+ * `provider`; a builder replays only its own provider's variant.
+ */
+export type ProviderReplayCapsule = AnthropicReplayCapsule | OpenAIReplayCapsule;
+
+/** Anthropic thinking blocks, signatures included, echoed first in the assistant content. */
+export type AnthropicReplayCapsule = {
   provider: "anthropic";
   version: 1;
   thinkingBlocks: Array<
     | { type: "thinking"; thinking: string; signature: string }
     | { type: "redacted_thinking"; data: string }
   >;
+};
+
+/**
+ * OpenAI Responses reasoning items, as returned with `store: false`. OpenAI asks for every
+ * output item to be sent back in its original order, so each item keeps its `position`, its
+ * index in the response's `output` array. `model` is the model that produced them.
+ */
+export type OpenAIReplayCapsule = {
+  provider: "openai";
+  version: 1;
+  model: string;
+  reasoningItems: Array<{ position: number; item: OpenAIReasoningItem }>;
+};
+
+/** One reasoning output item, field for field as the Responses API returns it. */
+export type OpenAIReasoningItem = {
+  type: "reasoning";
+  id: string;
+  encrypted_content: string;
+  summary: Array<{ type: "summary_text"; text: string }>;
+  content: Array<{ type: string; text: string }>;
 };
 
 export interface ProviderTurnCapabilities {
@@ -1091,6 +1137,13 @@ export interface SamplingParams {
   minP: number | null;
   repeatPenalty: number | null;
   reasoning: ReasoningLevel | null;
+  /**
+   * Set by background calls with a small output cap (query rewrite, graph extraction):
+   * where the provider knows the model's accepted efforts, send the lowest one, so the
+   * model's default reasoning cannot spend the cap and return no text. Only the OpenAI
+   * builder reads it; elsewhere `reasoning` alone decides, and these callers leave it null.
+   */
+  lowestEffort?: boolean;
 }
 
 /**

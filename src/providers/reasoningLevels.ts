@@ -1,9 +1,10 @@
-import type { CompletionModel, ReasoningLevel } from "../shared/types";
+import type { ApiReasoningEffort, CompletionModel, ReasoningLevel } from "../shared/types";
 import type { ReasoningCapability } from "../shared/reasoning";
 import {
   anthropicModelSupportsAdaptiveThinking,
   anthropicModelSupportsXhighEffort,
 } from "../api/buildAnthropicPayload";
+import { chatReasoningEfforts } from "../api/buildOpenAIChatPayload";
 import { PROVIDER_DESCRIPTORS } from "./descriptors";
 
 /**
@@ -38,7 +39,35 @@ export function resolveReasoningLevels(
   const discovered = discovery?.getReasoningCapability(model.modelId);
   if (discovered) return discovered.allowedOptions;
   if (model.provider === "anthropic") return anthropicCatalogLevels(model.modelId);
+  if (model.provider === "openai") return openaiCatalogLevels(model);
   return PROVIDER_DESCRIPTORS[model.provider].reasoningLevels;
+}
+
+/** The plugin level each Chat Completions effort is offered as; `minimal` has none. */
+const OPENAI_EFFORT_LEVELS: Partial<Record<ApiReasoningEffort, ReasoningLevel>> = {
+  none: "off",
+  low: "low",
+  medium: "medium",
+  high: "high",
+  xhigh: "xhigh",
+};
+
+/**
+ * The provider-specific per-model layer for OpenAI (ADR-0017): the catalog entry's effort
+ * list, through the same filter the request builder applies
+ * ({@link ../api/buildOpenAIChatPayload.chatReasoningEfforts}), so the levels offered are
+ * exactly the levels whose effort gets sent. A model with no list, or none in the catalog,
+ * offers nothing and is sent no effort.
+ */
+function openaiCatalogLevels(model: CompletionModel): ReasoningLevel[] {
+  const efforts = chatReasoningEfforts({
+    sampling: model.sampling ?? false,
+    reasoningEfforts: model.reasoningEfforts ?? [],
+  });
+  return efforts.flatMap((effort) => {
+    const level = OPENAI_EFFORT_LEVELS[effort];
+    return level ? [level] : [];
+  });
 }
 
 /**

@@ -10,6 +10,7 @@ import type { AnthropicMessage } from "../../../src/api/buildAnthropicPayload";
 import { NOTE_ATTACHMENT_ROLE } from "../../../src/api/contextFormatting";
 import type { ChatRequest, ChatTurn } from "../../../src/shared/chatRequest";
 import type {
+  AnthropicReplayCapsule,
   SamplingParams,
   AnthropicCacheSettings,
   ReasoningLevel,
@@ -74,7 +75,7 @@ describe("buildAnthropicMessages", () => {
   // Thinking + tool use round trip (P1-6): captured thinking blocks are echoed
   // back FIRST in the assistant content, verbatim, ahead of text and tool_use.
   test("echoes captured thinking blocks first on an assistant tool-call turn", () => {
-    const thinking = [
+    const thinking: AnthropicReplayCapsule["thinkingBlocks"] = [
       { type: "thinking", thinking: "consider the edit", signature: "sig-1" },
       { type: "redacted_thinking", data: "opaque" },
     ];
@@ -84,7 +85,7 @@ describe("buildAnthropicMessages", () => {
         role: "assistant",
         content: "Editing now.",
         toolCalls: [{ id: "tc1", name: "edit", arguments: { path: "a.md" } }],
-        anthropicThinkingBlocks: thinking,
+        providerReplayCapsule: { provider: "anthropic", version: 1, thinkingBlocks: thinking },
       },
       { role: "tool", content: "ok", toolCallId: "tc1" },
     ];
@@ -94,6 +95,41 @@ describe("buildAnthropicMessages", () => {
     expect(assistant.content).toEqual([
       { type: "thinking", thinking: "consider the edit", signature: "sig-1" },
       { type: "redacted_thinking", data: "opaque" },
+      { type: "text", text: "Editing now." },
+      { type: "tool_use", id: "tc1", name: "edit", input: { path: "a.md" } },
+    ]);
+  });
+
+  // Responses client plan R7: a capsule from another provider is never echoed to Anthropic.
+  test("echoes nothing from an OpenAI capsule on an assistant tool-call turn", () => {
+    const turns: ChatTurn[] = [
+      { role: "user", content: "Fix the intro" },
+      {
+        role: "assistant",
+        content: "Editing now.",
+        toolCalls: [{ id: "tc1", name: "edit", arguments: { path: "a.md" } }],
+        providerReplayCapsule: {
+          provider: "openai",
+          version: 1,
+          model: "gpt-6.1-terra",
+          reasoningItems: [
+            {
+              position: 0,
+              item: {
+                type: "reasoning",
+                id: "rs_fixture",
+                encrypted_content: "gAAAA-fixture",
+                summary: [],
+                content: [],
+              },
+            },
+          ],
+        },
+      },
+      { role: "tool", content: "ok", toolCallId: "tc1" },
+    ];
+    const { messages } = buildAnthropicMessages(makeRequest({ messages: turns }));
+    expect(messages[1].content).toEqual([
       { type: "text", text: "Editing now." },
       { type: "tool_use", id: "tc1", name: "edit", input: { path: "a.md" } },
     ]);

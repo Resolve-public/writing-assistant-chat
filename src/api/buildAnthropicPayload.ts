@@ -1,5 +1,5 @@
 import type { SamplingParams, AnthropicCacheSettings } from "../shared/types";
-import type { ChatRequest, NoteImageContextItem } from "../shared/chatRequest";
+import type { ChatRequest, ChatTurn, NoteImageContextItem } from "../shared/chatRequest";
 import type { AnthropicToolEntry } from "../tools/formatters/anthropic";
 import type { ToolResultImage } from "../tools/types";
 import { formatRagContext } from "../rag/formatContext";
@@ -197,6 +197,17 @@ export interface AnthropicSystemBlock {
 export type AnthropicSystem = string | AnthropicSystemBlock[];
 
 /**
+ * The thinking blocks to echo first on an assistant turn: its capsule's, when the capsule
+ * is Anthropic's and still valid. A capsule from another provider is never sent here.
+ */
+function anthropicThinkingBlocks(turn: ChatTurn): AnthropicContentBlock[] {
+  if (turn.providerReplayCapsule?.provider !== "anthropic") return [];
+  const capsule = validateProviderReplayCapsule(turn.providerReplayCapsule);
+  if (!capsule.ok || capsule.value.provider !== "anthropic") return [];
+  return structuredClone(capsule.value.thinkingBlocks);
+}
+
+/**
  * Converts a provider-independent ChatRequest into Anthropic-specific system + messages.
  * When caching is enabled and a system prompt exists, system is returned as a
  * content block array with `cache_control`; otherwise it's a plain string.
@@ -215,13 +226,7 @@ export function buildAnthropicMessages(
   for (const turn of request.messages) {
     if (turn.role === "assistant" && turn.assistantContent) {
       const blocks: AnthropicContentBlock[] = [];
-      const capsule =
-        turn.providerReplayCapsule === undefined
-          ? null
-          : validateProviderReplayCapsule(turn.providerReplayCapsule);
-      if (capsule?.ok) {
-        blocks.push(...structuredClone(capsule.value.thinkingBlocks));
-      }
+      blocks.push(...anthropicThinkingBlocks(turn));
       for (const item of turn.assistantContent) {
         if (item.type === "prose") {
           blocks.push({ type: "text", text: item.text });
@@ -245,10 +250,7 @@ export function buildAnthropicMessages(
       // thinking blocks come FIRST and unmodified, with thinking enabled on a
       // tool-use turn, Anthropic requires them echoed back exactly as received
       // (signatures included; text may be empty under display "omitted").
-      const blocks: AnthropicContentBlock[] = [];
-      for (const block of turn.anthropicThinkingBlocks ?? []) {
-        blocks.push(block as AnthropicContentBlock);
-      }
+      const blocks: AnthropicContentBlock[] = [...anthropicThinkingBlocks(turn)];
       if (turn.content) {
         blocks.push({ type: "text", text: turn.content });
       }

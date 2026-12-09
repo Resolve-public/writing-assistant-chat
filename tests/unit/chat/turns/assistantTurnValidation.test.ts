@@ -1,17 +1,19 @@
 import { describe, expect, it } from "vitest";
 import anthropicFixture from "../../../fixtures/assistant-turns/anthropic-interleaved-blocks.json";
 import type {
+  AnthropicReplayCapsule,
   AssistantTurnRecord,
-  ProviderReplayCapsule,
+  OpenAIReplayCapsule,
 } from "../../../../src/shared/types";
 import {
   ASSISTANT_TURN_MAX_RESULT_RECORD_CHARS,
   ASSISTANT_TURN_MAX_REPLAY_CAPSULE_CHARS,
+  OPENAI_MAX_REPLAY_CAPSULE_CHARS,
   validateAssistantTurn,
   validateProviderReplayCapsule,
 } from "../../../../src/chat/turns/assistantTurnValidation";
 
-function capsule(): ProviderReplayCapsule {
+function capsule(): AnthropicReplayCapsule {
   const signature = "sig_fixture_anthropic_1";
   expect(JSON.stringify(anthropicFixture)).toContain(signature);
   return {
@@ -476,6 +478,120 @@ describe("validateProviderReplayCapsule", () => {
       reason: { code: "capsule_too_large" },
     });
     expect(result).not.toHaveProperty("value");
+  });
+
+  // Responses client plan R5. Shaped like the reasoning items of the 2026-12-09 capture run
+  // (run-6-responses-capture.json): five fields, `summary` and `content` empty, values invented.
+  function openaiCapsule(): OpenAIReplayCapsule {
+    return {
+      provider: "openai",
+      version: 1,
+      model: "gpt-6.1-terra",
+      reasoningItems: [
+        {
+          position: 0,
+          item: {
+            type: "reasoning",
+            id: "rs_fixture_1",
+            encrypted_content: "gAAAA-fixture-encrypted-1",
+            summary: [],
+            content: [],
+          },
+        },
+        {
+          position: 1,
+          item: {
+            type: "reasoning",
+            id: "rs_fixture_2",
+            encrypted_content: "gAAAA-fixture-encrypted-2",
+            summary: [{ type: "summary_text", text: "Planned the read." }],
+            content: [],
+          },
+        },
+      ],
+    };
+  }
+
+  it("accepts an OpenAI reasoning capsule", () => {
+    const value = openaiCapsule();
+    expect(validateProviderReplayCapsule(value)).toEqual({ ok: true, value });
+  });
+
+  it("rejects an OpenAI capsule with a missing, extra or malformed field", () => {
+    const missing = openaiCapsule() as unknown as {
+      reasoningItems: Array<{ item: Record<string, unknown> }>;
+    };
+    delete missing.reasoningItems[0].item.encrypted_content;
+    expect(validateProviderReplayCapsule(missing)).toMatchObject({
+      ok: false,
+      reason: { code: "capsule_block_invalid" },
+    });
+
+    const extra = openaiCapsule() as unknown as Record<string, unknown>;
+    extra.thinkingBlocks = [];
+    expect(validateProviderReplayCapsule(extra)).toMatchObject({
+      ok: false,
+      reason: { code: "capsule_field_unexpected" },
+    });
+
+    const noModel = openaiCapsule() as unknown as Record<string, unknown>;
+    noModel.model = "";
+    expect(validateProviderReplayCapsule(noModel)).toMatchObject({ ok: false });
+
+    const summary = openaiCapsule() as unknown as {
+      reasoningItems: Array<{ item: { summary: unknown[] } }>;
+    };
+    summary.reasoningItems[1].item.summary = [{ type: "summary_text" }];
+    expect(validateProviderReplayCapsule(summary)).toMatchObject({ ok: false });
+  });
+
+  it("rejects OpenAI positions that are not strictly increasing non-negative integers", () => {
+    for (const positions of [[1, 1], [2, 0], [-1, 0], [0, 1.5]]) {
+      const value = openaiCapsule();
+      value.reasoningItems[0].position = positions[0];
+      value.reasoningItems[1].position = positions[1];
+      expect(validateProviderReplayCapsule(value)).toMatchObject({
+        ok: false,
+        reason: { code: "capsule_block_invalid" },
+      });
+    }
+  });
+
+  it("caps an OpenAI capsule at 16 items and its own size, above Anthropic's", () => {
+    const many = openaiCapsule();
+    many.reasoningItems = Array.from({ length: 17 }, (_, index) => ({
+      position: index,
+      item: { ...many.reasoningItems[0].item, id: `rs_${index}` },
+    }));
+    expect(validateProviderReplayCapsule(many)).toMatchObject({
+      ok: false,
+      reason: { code: "capsule_blocks_invalid" },
+    });
+
+    // Above Anthropic's cap, below OpenAI's: the measured worst item is 23,032 characters.
+    const large = openaiCapsule();
+    large.reasoningItems[0].item.encrypted_content = "x".repeat(
+      ASSISTANT_TURN_MAX_REPLAY_CAPSULE_CHARS + 1,
+    );
+    expect(validateProviderReplayCapsule(large)).toMatchObject({ ok: true });
+
+    const oversized = openaiCapsule();
+    oversized.reasoningItems[0].item.encrypted_content = "x".repeat(
+      OPENAI_MAX_REPLAY_CAPSULE_CHARS + 1,
+    );
+    expect(validateProviderReplayCapsule(oversized)).toMatchObject({
+      ok: false,
+      reason: { code: "capsule_too_large" },
+    });
+  });
+
+  it("rejects an unknown provider", () => {
+    const value = openaiCapsule() as unknown as Record<string, unknown>;
+    value.provider = "lmstudio";
+    expect(validateProviderReplayCapsule(value)).toMatchObject({
+      ok: false,
+      reason: { code: "capsule_provider_invalid" },
+    });
   });
 
   it("causes the complete turn chain to fail when its capsule is invalid", () => {

@@ -10,6 +10,7 @@ import {
   createStreamMetadataGate,
 } from "./assistantStreamRun";
 import type { AssistantCaptureBatch } from "./assistantCapture";
+import { ApiHttpError } from "./apiHttpError";
 
 export interface RetryOptions {
   /** Maximum number of attempts (including the initial one). Default: 5. */
@@ -30,13 +31,17 @@ const DEFAULT_MAX_DELAY_MS = 5000;
  * Determines if an error is retryable.
  *
  * Retryable: network errors, HTTP 429 (rate limit), HTTP 5xx (server errors).
- * Not retryable: 4xx client errors (except 429), AbortError, parse errors.
+ * Not retryable: 4xx client errors (except 429), AbortError, parse errors, and a 429
+ * that says the account is out of credit, which waiting does not fix.
  */
 export function isRetryable(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
 
   // Never retry user-initiated abort
   if (error.name === "AbortError") return false;
+
+  // OpenAI answers an exhausted balance with a 429 that is not a rate limit.
+  if (error instanceof ApiHttpError && error.code === "insufficient_quota") return false;
 
   const message = error.message;
 

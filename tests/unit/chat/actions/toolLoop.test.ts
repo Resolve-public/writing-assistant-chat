@@ -17,6 +17,7 @@ import type { AssistantStreamRun } from "../../../../src/api/assistantStreamRun"
 import { ownedRunFromLegacy } from "../../../helpers/ownedRun";
 import type { LegacyStreamShape } from "../../../helpers/ownedRun";
 import type { ChatRequest } from "../../../../src/shared/chatRequest";
+import type { ProviderReplayCapsule } from "../../../../src/shared/types";
 import type { ToolCall } from "../../../../src/tools/types";
 import { THINK_TOOL_NAME } from "../../../../src/tools/think/definition";
 import { EDIT_TOOL_NAMES } from "../../../../src/tools/editing/definition";
@@ -39,6 +40,10 @@ interface RoundScript {
   toolCalls: ToolCall[] | null;
   stopReason: string;
   thinkingBlocks?: unknown[] | null;
+  /** Any provider's capsule for this round; takes precedence over `thinkingBlocks`. */
+  replayCapsule?: ProviderReplayCapsule;
+  /** Sent as every call's arguments in place of the JSON, to reach the unparsed-args path. */
+  rawArguments?: string;
 }
 
 function makeClient(rounds: RoundScript[]): ChatClient {
@@ -108,7 +113,7 @@ function makeRoundStream(
       yield {
         type: "tool_call_delta",
         declarationKey,
-        argumentsDelta: JSON.stringify(toolCall.arguments),
+        argumentsDelta: round.rawArguments ?? JSON.stringify(toolCall.arguments),
       };
       yield {
         type: "tool_call_identity",
@@ -123,13 +128,13 @@ function makeRoundStream(
       stopReason: round.stopReason as never,
     };
   })();
-  const replayCapsule = round.thinkingBlocks
+  const replayCapsule: ProviderReplayCapsule | null = round.replayCapsule ?? (round.thinkingBlocks
     ? {
         provider: "anthropic" as const,
         version: 1 as const,
         thinkingBlocks: round.thinkingBlocks as never,
       }
-    : null;
+    : null);
   return ownedRunFromLegacy({
     events,
     usage: Promise.resolve(null),
@@ -226,7 +231,93 @@ describe("runToolLoop anthropic thinking round trip", () => {
 
     const assistantTurn = seenRequests[1].messages.find((t) => t.role === "assistant");
     expect(assistantTurn).toBeDefined();
-    expect(assistantTurn).not.toHaveProperty("anthropicThinkingBlocks");
+    expect(assistantTurn).not.toHaveProperty("providerReplayCapsule");
+  });
+});
+
+// Responses client plan R7: the round's capsule rides the assistant turn whichever path builds
+// it, for every provider. The unparsed-arguments path (and the ask barrier) used to carry only
+// Anthropic thinking blocks, so an OpenAI round there would lose its reasoning mid-turn.
+describe("runToolLoop replay capsule on every path", () => {
+  const OPENAI_CAPSULE: ProviderReplayCapsule = {
+    provider: "openai",
+    version: 1,
+    model: "gpt-6.1-terra",
+    reasoningItems: [
+      {
+        position: 0,
+        item: {
+          type: "reasoning",
+          id: "rs_fixture",
+          encrypted_content: "gAAAA-fixture",
+          summary: [],
+          content: [],
+        },
+      },
+    ],
+  };
+  const ANTHROPIC_CAPSULE: ProviderReplayCapsule = {
+    provider: "anthropic",
+    version: 1,
+    thinkingBlocks: [{ type: "thinking", thinking: "plan", signature: "sig" }],
+  };
+
+  async function secondRequestAssistant(
+    provider: "openai" | "anthropic",
+    capsule: ProviderReplayCapsule,
+    rawArguments?: string,
+  ) {
+    const seenRequests: ChatRequest[] = [];
+    const rounds: RoundScript[] = [
+      {
+        deltas: ["reading"],
+        toolCalls: [call(THINK_TOOL_NAME)],
+        stopReason: "tool_use",
+        replayCapsule: capsule,
+        rawArguments,
+      },
+      { deltas: ["done"], toolCalls: null, stopReason: "end_turn" },
+    ];
+    let i = 0;
+    const client = {
+      complete: vi.fn(),
+      stream: (request: ChatRequest): AssistantStreamRun<AssistantStreamEvent> => {
+        seenRequests.push(request);
+        const roundIndex = i++;
+        return makeRoundStream(rounds[roundIndex], roundIndex);
+      },
+    } as unknown as ChatClient;
+    await runToolLoop(
+      client,
+      baseRequest,
+      "m",
+      provider,
+      {} as never,
+      new AbortController().signal,
+      makeCallbacks(),
+      5,
+      true,
+    );
+    return seenRequests[1]?.messages.find((t) => t.role === "assistant");
+  }
+
+  it("structural path, OpenAI capsule", async () => {
+    const turn = await secondRequestAssistant("openai", OPENAI_CAPSULE);
+    expect(turn?.assistantContent).toBeDefined();
+    expect(turn?.providerReplayCapsule).toEqual(OPENAI_CAPSULE);
+  });
+
+  it("unparsed-arguments path, OpenAI capsule", async () => {
+    const turn = await secondRequestAssistant("openai", OPENAI_CAPSULE, "{not json");
+    expect(turn?.toolCalls).toBeDefined();
+    expect(turn?.providerReplayCapsule).toEqual(OPENAI_CAPSULE);
+  });
+
+  it("unparsed-arguments path, Anthropic capsule", async () => {
+    const turn = await secondRequestAssistant("anthropic", ANTHROPIC_CAPSULE, "{not json");
+    expect(turn?.toolCalls).toBeDefined();
+    expect(turn?.providerReplayCapsule).toEqual(ANTHROPIC_CAPSULE);
+    expect(turn).not.toHaveProperty("anthropicThinkingBlocks");
   });
 });
 

@@ -63,6 +63,21 @@ describe("rewriteQueryForRetrieval", () => {
     expect(content).not.toContain("Will is a central character");
   });
 
+  // Payload fix plan Q3: a 150-token cap can be spent entirely on reasoning at a model's
+  // default effort, so the rewrite asks for the lowest effort the model accepts.
+  test("asks for the model's lowest reasoning effort", async () => {
+    const client = mockClient("Strife's interactions with War");
+    await rewriteQueryForRetrieval(
+      "How does she interact with War?",
+      [turn("user", "Tell me about Strife"), turn("user", "How does she interact with War?")],
+      client,
+      "model-1",
+    );
+    const params = (client.complete as ReturnType<typeof vi.fn>).mock.calls[0][2];
+    expect(params.lowestEffort).toBe(true);
+    expect(params.reasoning).toBeNull();
+  });
+
   test("falls back to raw query on LLM error", async () => {
     const client: ChatClient = {
       complete: vi.fn().mockRejectedValue(new Error("network error")),

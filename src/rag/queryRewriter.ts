@@ -40,6 +40,8 @@ const REWRITE_PARAMS: SamplingParams = {
   minP: null,
   repeatPenalty: null,
   reasoning: null,
+  // A short output cap must not go to reasoning at the model's default effort.
+  lowestEffort: true,
 };
 
 /**

@@ -96,6 +96,111 @@ describe("extractCatalog", () => {
   });
 });
 
+// The OpenAI request facts (payload fix plan P3), from entries of the 2026-12-09 feed snapshot
+// beside the probe records (docs/work/rfcs/references/openai-responses-api/probe-2026-12-09/),
+// cut to the fields the sync reads. Their agreement with the live API is that plan's M13.
+const OPENAI_FEED = {
+  data: [
+    {
+      id: "openai/gpt-4.1",
+      name: "OpenAI: GPT-4.1",
+      supported_parameters: ["max_tokens", "temperature", "tool_choice", "tools", "top_p"],
+    },
+    {
+      id: "openai/gpt-5.1",
+      name: "OpenAI: GPT-5.1",
+      supported_parameters: ["max_completion_tokens", "reasoning_effort", "tools"],
+      reasoning: {
+        mandatory: false,
+        supported_efforts: ["high", "medium", "low", "none"],
+        default_effort: "medium",
+      },
+    },
+    {
+      id: "openai/gpt-6-astra",
+      name: "OpenAI: GPT-6 Astra",
+      supported_parameters: ["max_tokens", "reasoning", "tools"],
+      reasoning: {
+        mandatory: true,
+        supported_efforts: ["max", "xhigh", "high", "medium", "low"],
+        default_effort: "medium",
+      },
+    },
+    {
+      id: "openai/o3",
+      name: "OpenAI: o3",
+      supported_parameters: ["max_tokens", "reasoning", "tools"],
+      reasoning: { mandatory: true },
+    },
+    { id: "openai/gpt-9-bare", name: "OpenAI: GPT-9 Bare" },
+    {
+      id: "anthropic/claude-opus-4.8",
+      name: "Anthropic: Claude Opus 4.8",
+      supported_parameters: ["temperature", "reasoning"],
+      reasoning: { supported_efforts: ["low", "high"] },
+    },
+  ],
+};
+
+describe("extractCatalog, OpenAI request facts", () => {
+  const catalog = extractCatalog(OPENAI_FEED);
+  const entry = (provider: string, modelId: string) =>
+    catalog[provider].find((e: { modelId: string }) => e.modelId === modelId);
+
+  it("sampling is the feed listing temperature", () => {
+    expect(entry("openai", "gpt-4.1").sampling).toBe(true);
+    expect(entry("openai", "gpt-5.1").sampling).toBe(false);
+  });
+
+  it("reasoningEfforts is the feed's list in ladder order, max kept for the Responses path", () => {
+    expect(entry("openai", "gpt-5.1").reasoningEfforts).toEqual(["none", "low", "medium", "high"]);
+    expect(entry("openai", "gpt-6-astra").reasoningEfforts).toEqual([
+      "low", "medium", "high", "xhigh", "max",
+    ]);
+  });
+
+  it("writes no effort list where the feed has none", () => {
+    expect(entry("openai", "gpt-4.1")).not.toHaveProperty("reasoningEfforts");
+    expect(entry("openai", "o3")).not.toHaveProperty("reasoningEfforts");
+  });
+
+  it("writes neither field when the feed entry carries no parameter list", () => {
+    const bare = entry("openai", "gpt-9-bare");
+    expect(bare).not.toHaveProperty("sampling");
+    expect(bare).not.toHaveProperty("reasoningEfforts");
+  });
+
+  it("drops effort values outside the known vocabulary", () => {
+    const odd = extractCatalog({
+      data: [{
+        id: "openai/gpt-odd",
+        name: "OpenAI: Odd",
+        supported_parameters: [],
+        reasoning: { supported_efforts: ["turbo", "low", 3] },
+      }],
+    });
+    expect(odd.openai.find((e: { modelId: string }) => e.modelId === "gpt-odd").reasoningEfforts)
+      .toEqual(["low"]);
+  });
+
+  it("writes the facts for openai only", () => {
+    const opus = entry("anthropic", "claude-opus-4-8");
+    expect(opus).not.toHaveProperty("sampling");
+    expect(opus).not.toHaveProperty("reasoningEfforts");
+  });
+
+  it("round-trips the facts through render and equality", () => {
+    const rendered = JSON.parse(renderCatalogFile("2026-12-09", catalog, "test"));
+    const gpt51 = rendered.providers.openai.find(
+      (e: { modelId: string }) => e.modelId === "gpt-5.1",
+    );
+    expect(gpt51).toMatchObject({ sampling: false, reasoningEfforts: ["none", "low", "medium", "high"] });
+    const changed = JSON.parse(JSON.stringify(catalog));
+    changed.openai.find((e: { modelId: string }) => e.modelId === "gpt-5.1").reasoningEfforts = ["low"];
+    expect(catalogsEqual(catalog, changed)).toBe(false);
+  });
+});
+
 describe("assertCatalogSane", () => {
   it("accepts the extracted catalog", () => {
     expect(() => assertCatalogSane(extractCatalog(FEED))).not.toThrow();

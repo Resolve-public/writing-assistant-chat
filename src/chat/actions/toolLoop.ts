@@ -15,6 +15,7 @@ import type {
   ProviderCaptureDiagnostic,
   ProviderOption,
   ProviderQuiescence,
+  ProviderReplayCapsule,
   SamplingParams,
 } from "../../shared/types";
 import {
@@ -309,7 +310,7 @@ export async function runToolLoop(
     let roundText: string;
     let usage: UsageResult | null = null;
     let askBarrierPlan: AskBarrierBatchPlan | null = null;
-    let roundThinkingBlocks: unknown[] | null = null;
+    let roundReplayCapsule: ProviderReplayCapsule | null = null;
     let streamedSegmentIds: string[] = [];
     const streamedThisRound = deferredCalls.length === 0;
 
@@ -398,7 +399,7 @@ export async function runToolLoop(
           segmentId: segmentIds[0],
           replayCapsule,
         });
-        roundThinkingBlocks = replayCapsule.thinkingBlocks;
+        roundReplayCapsule = replayCapsule;
       }
       replayEvidence = lowerReplayEvidence(
         replayEvidence,
@@ -451,8 +452,8 @@ export async function runToolLoop(
                   name: toolCall.name,
                   arguments: toolCall.arguments,
                 })),
-                ...(roundThinkingBlocks
-                  ? { anthropicThinkingBlocks: roundThinkingBlocks }
+                ...(roundReplayCapsule
+                  ? { providerReplayCapsule: structuredClone(roundReplayCapsule) }
                   : {}),
               },
           toolCalls: normalizedCalls,
@@ -555,7 +556,9 @@ export async function runToolLoop(
           name: tc.name,
           arguments: tc.arguments,
         })),
-        ...(roundThinkingBlocks ? { anthropicThinkingBlocks: roundThinkingBlocks } : {}),
+        ...(roundReplayCapsule
+          ? { providerReplayCapsule: structuredClone(roundReplayCapsule) }
+          : {}),
       });
       for (const { tc, result } of barrierResults) {
         recordToolResult(turnBuilder, tc, result, round);

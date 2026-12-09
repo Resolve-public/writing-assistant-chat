@@ -2,6 +2,7 @@ import * as http from "http";
 import * as https from "https";
 import type { RequestMethod } from "./types";
 import { withRetry } from "./retry";
+import { apiHttpErrorFromBody } from "./apiHttpError";
 
 export function createAbortError(): Error {
   const error = new Error("The request was aborted.");
@@ -205,7 +206,10 @@ export async function fetchRequest(
     signal,
     redirect: "error",
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    const errorBody = await res.text().catch(() => "");
+    throw apiHttpErrorFromBody(res.status, errorBody);
+  }
   return res.text();
 }
 

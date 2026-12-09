@@ -80,9 +80,9 @@ const openai: ProviderDescriptor = {
     minP: false,
     repeatPenalty: false,
   },
-  // Unchanged pre-pill semantics: the OpenAI-compat payload forwards the level
-  // verbatim (`buildPayload`), so the offered set stays the historical one.
-  reasoningLevels: ["off", "low", "medium", "high", "on"],
+  // Levels resolve per model from the catalog (reasoningLevels.ts); a model the catalog
+  // does not describe offers none, matching the standard body it is sent.
+  reasoningLevels: [],
   supportsModelDiscovery: true,
   supportsToolUse: true,
   turnCapabilities: {

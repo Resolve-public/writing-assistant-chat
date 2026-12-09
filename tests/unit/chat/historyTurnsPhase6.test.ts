@@ -9,6 +9,7 @@ import type {
   AssistantTurnRecord,
   ConversationMessage,
   ProviderOption,
+  ProviderReplayCapsule,
 } from "../../../src/shared/types";
 
 function tool(
@@ -307,6 +308,57 @@ describe("Phase 6 replay fidelity lowering", () => {
       "replay_capsule_invalid",
     );
     expect(invalid.turns[0].providerReplayCapsule).toBeUndefined();
+  });
+
+  // Responses client plan R6: a capsule replays across turns only to its own provider. The gate
+  // used to ask whether the ACTIVE provider was Anthropic, so an OpenAI capsule was never sent,
+  // and an Anthropic capsule would have reached OpenAI after a provider switch.
+  describe("capsule follows its own provider", () => {
+    const ANTHROPIC: ProviderReplayCapsule = {
+      provider: "anthropic",
+      version: 1,
+      thinkingBlocks: [{ type: "thinking", thinking: "private", signature: "signature-1" }],
+    };
+    const OPENAI: ProviderReplayCapsule = {
+      provider: "openai",
+      version: 1,
+      model: "gpt-5.4",
+      reasoningItems: [
+        {
+          position: 0,
+          item: {
+            type: "reasoning",
+            id: "rs_fixture",
+            encrypted_content: "gAAAA-fixture",
+            summary: [],
+            content: [],
+          },
+        },
+      ],
+    };
+    const withCapsule = (replayCapsule: ProviderReplayCapsule) =>
+      assistantMessage({
+        schemaVersion: 1,
+        id: "turn-capsule",
+        status: "completed",
+        segments: [{ id: "s1", replayCapsule }],
+        items: [tool("call-1", "s1")],
+      });
+
+    it("sends an OpenAI capsule to OpenAI, whatever model produced it", () => {
+      const result = project([withCapsule(OPENAI)], "openai");
+      expect(result.replayEvidence.tier).toBe("structural");
+      expect(result.turns[0].providerReplayCapsule).toEqual(OPENAI);
+    });
+
+    it("sends neither capsule to the other provider, or to LM Studio", () => {
+      expect(project([withCapsule(ANTHROPIC)], "openai").turns[0].providerReplayCapsule)
+        .toBeUndefined();
+      expect(project([withCapsule(OPENAI)], "anthropic").turns[0].providerReplayCapsule)
+        .toBeUndefined();
+      expect(project([withCapsule(OPENAI)], "lmstudio").turns[0].providerReplayCapsule)
+        .toBeUndefined();
+    });
   });
 
   it("keeps legacy direct history byte-compatible and textual", () => {

@@ -630,8 +630,8 @@ function structuralTurnRevision(
                 : { toolArgs: structuredClone(item.toolArgs) }),
             },
       ),
-      ...(provider !== "anthropic" ||
-      segment.replayCapsule === undefined
+      // A capsule replays only to the provider that produced it; to any other it is inert.
+      ...(segment.replayCapsule?.provider !== provider
         ? {}
         : {
             providerReplayCapsule: structuredClone(

@@ -66,6 +66,40 @@ export const STATIC_CATALOG_ENTRIES = {
   ],
 };
 
+/**
+ * Providers whose entries carry request facts read from the feed (`sampling`,
+ * `reasoningEfforts`). OpenAI only: its builder (src/api/buildOpenAIChatPayload.ts) decides
+ * the request body from them. The feed's values were checked against the live API on
+ * 2026-12-09, with the feed snapshot kept beside the probe records in
+ * docs/work/rfcs/references/openai-responses-api/probe-2026-12-09/README.md. Anthropic gates by model id in buildAnthropicPayload.ts.
+ */
+const REQUEST_FACT_PROVIDERS = new Set(["openai"]);
+
+/**
+ * The effort vocabulary, in ladder order. The list is kept whole, `max` included,
+ * because the Responses API takes `max` where Chat Completions does not; each request
+ * path filters it for its endpoint. A value outside this list is dropped.
+ */
+export const EFFORT_LADDER = ["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+
+/**
+ * The request facts of one feed entry: `sampling` when the feed lists its parameters
+ * (true when `temperature` is among them), and `reasoningEfforts` when it lists efforts.
+ * An entry with no parameter list gets neither, so the plugin sends it the standard body.
+ */
+export function toRequestFacts(model) {
+  const params = model?.supported_parameters;
+  if (!Array.isArray(params)) return {};
+  const listed = model.reasoning?.supported_efforts;
+  const efforts = Array.isArray(listed)
+    ? EFFORT_LADDER.filter((effort) => listed.includes(effort))
+    : [];
+  return {
+    sampling: params.includes("temperature"),
+    ...(efforts.length > 0 ? { reasoningEfforts: efforts } : {}),
+  };
+}
+
 /** OpenRouter slug -> the provider's native model id. */
 export function toNativeModelId(provider, slug) {
   const bare = slug.slice(slug.indexOf("/") + 1);
@@ -107,6 +141,7 @@ export function extractCatalog(payload, patterns = PROVIDER_PATTERNS) {
           ? { contextWindowSize }
           : {}),
         ...(Array.isArray(modalities) ? { vision: modalities.includes("image") } : {}),
+        ...(REQUEST_FACT_PROVIDERS.has(provider) ? toRequestFacts(model) : {}),
       };
       entries.set(modelId, entry);
     }
@@ -177,6 +212,10 @@ function sortedProviders(providers) {
         ? { contextWindowSize: entry.contextWindowSize }
         : {}),
       ...(entry.vision !== undefined ? { vision: entry.vision } : {}),
+      ...(entry.sampling !== undefined ? { sampling: entry.sampling } : {}),
+      ...(entry.reasoningEfforts !== undefined
+        ? { reasoningEfforts: entry.reasoningEfforts }
+        : {}),
     }));
   }
   return sorted;

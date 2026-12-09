@@ -40,7 +40,7 @@ Rules:
 - Return ONLY the JSON object, no additional text`;
 
 /** Sampling parameters for extraction: low temperature for consistent structured output. */
-const EXTRACTION_PARAMS: SamplingParams = {
+export const EXTRACTION_PARAMS: SamplingParams = {
   temperature: 0.1,
   maxTokens: 2000,
   topP: null,
@@ -48,6 +48,8 @@ const EXTRACTION_PARAMS: SamplingParams = {
   minP: null,
   repeatPenalty: null,
   reasoning: null,
+  // A short output cap must not go to reasoning at the model's default effort.
+  lowestEffort: true,
 };
 
 export interface GraphExtractorOptions {

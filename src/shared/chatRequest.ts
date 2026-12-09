@@ -80,7 +80,12 @@ export interface ChatTurn {
    * order from `content` or `toolCalls`.
    */
   assistantContent?: ChatAssistantContentItem[];
-  /** Validated provider-private wire evidence for this assistant emission. */
+  /**
+   * Provider-private wire evidence for this assistant emission, on both shapes: the
+   * structural one (`assistantContent`) and the in-loop one (`toolCalls`, used for
+   * unparsed arguments and the ask-user barrier). Each builder replays only its own
+   * provider's variant, so a capsule from another provider is inert.
+   */
   providerReplayCapsule?: ProviderReplayCapsule;
   /**
    * The persisted, annotation-free content, set only when `content` was rewritten
@@ -100,20 +105,10 @@ export interface ChatTurn {
   /** For assistant turns that contain tool calls: the tool calls made. */
   toolCalls?: Array<{ id: string; name: string; arguments: Record<string, unknown> }>;
   /**
-   * Anthropic only: the raw thinking / redacted_thinking blocks the model
-   * emitted with this assistant tool-call turn, captured verbatim (signatures
-   * included). With thinking enabled on a tool-use turn, Anthropic requires
-   * them echoed back unmodified, first in the assistant content, when the tool
-   * results are sent; other providers ignore the field. In-memory only (one
-   * generation's tool loop), never persisted.
-   */
-  anthropicThinkingBlocks?: unknown[];
-  /**
    * Images a tool result on this turn returned for the model to look at
    * (RFC-0021 D5). One generation's loop state, in memory only and never
-   * persisted, the same discipline {@link anthropicThinkingBlocks} follows: the
-   * persisted step keeps metadata only, and the structural replay rebuilds tool
-   * turns from that record, so a replayed turn cannot carry bytes.
+   * persisted: the persisted step keeps metadata only, and the structural replay
+   * rebuilds tool turns from that record, so a replayed turn cannot carry bytes.
    *
    * Each payload builder reads it and nests or synthesizes per its wire format,
    * which is why the field rides the turn rather than the tool result: the

@@ -44,6 +44,7 @@ describe("buildCompletionPayload", () => {
     expect(json).not.toHaveProperty("min_p");
     expect(json).not.toHaveProperty("repeat_penalty");
     expect(json).not.toHaveProperty("reasoning");
+    expect(json).not.toHaveProperty("reasoning_effort");
   });
 
   test("includes all optional params when set", () => {
@@ -65,7 +66,7 @@ describe("buildCompletionPayload", () => {
     expect(json.top_k).toBe(40);
     expect(json.min_p).toBe(0.05);
     expect(json.repeat_penalty).toBe(1.1);
-    expect(json.reasoning).toBe("high");
+    expect(json.reasoning_effort).toBe("high");
   });
 
   test("uses correct OpenAI-compatible field names (snake_case)", () => {
@@ -193,5 +194,36 @@ describe("buildCompletionPayload", () => {
       buildCompletionPayload("m", MESSAGES, makeParams(), false, undefined, true)
     );
     expect(json).not.toHaveProperty("stream_options");
+  });
+
+  // Probe E7 (2026-12-09, docs/02-architecture/external/lmstudio-api.md): LM Studio's compat
+  // endpoint ignores `reasoning` entirely and honours `reasoning_effort`, where `none` turns
+  // thinking off and every other value turns it on. Its vocabulary stops at `xhigh`.
+  describe("reasoning level to reasoning_effort (LM Studio)", () => {
+    const cases: Array<[SamplingParams["reasoning"], string]> = [
+      ["off", "none"],
+      ["on", "medium"],
+      ["low", "low"],
+      ["medium", "medium"],
+      ["high", "high"],
+      ["xhigh", "xhigh"],
+    ];
+    for (const [level, effort] of cases) {
+      test(`${level} sends reasoning_effort ${effort} and never reasoning`, () => {
+        const json = JSON.parse(
+          buildCompletionPayload("m", MESSAGES, makeParams({ reasoning: level }), true)
+        );
+        expect(json.reasoning_effort).toBe(effort);
+        expect(json).not.toHaveProperty("reasoning");
+      });
+    }
+
+    test("max has no Chat Completions value and sends nothing", () => {
+      const json = JSON.parse(
+        buildCompletionPayload("m", MESSAGES, makeParams({ reasoning: "max" }), true)
+      );
+      expect(json).not.toHaveProperty("reasoning_effort");
+      expect(json).not.toHaveProperty("reasoning");
+    });
   });
 });

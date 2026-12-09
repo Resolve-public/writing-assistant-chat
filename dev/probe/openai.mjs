@@ -5,6 +5,10 @@
 //   probe, so its per-model allow-list rests on a record. The record becomes the client's fixtures.
 // - Chat Completions: the body the shipped provider sends today beside a corrected one, so a fix to
 //   the shipped provider rests on the same kind of record.
+// - Responses, capture (the Responses client plan, Stage 0): full raw event streams kept as fixture
+//   material, reasoning item sizes and positions, reasoning replayed across turns and across
+//   models, temperature with an effort, an image in a tool result, and a resend after a credit
+//   refusal. Unlike the other suites its record keeps the output items and every event payload.
 //
 // Each probe is sent once to each catalog model the account can reach.
 //
@@ -501,6 +505,326 @@ async function readChatStream(stream) {
   };
 }
 
+
+// ─── the capture suite (Responses client plan, Stage 0) ─────────────────────────────────────
+
+/** Invented notes the tool returns, by title. */
+const NOTES = {
+  "harbour lights": NOTE_RESULT,
+  "tide tables": "Tide Tables: the harbourmaster's daughter counts ships by lantern light each night.",
+};
+
+const CAPTURE_TOOL_TURN =
+  "Read the note titled Harbour Lights, then tell me in one sentence what the keeper is waiting for.";
+const HARD_TOOL_TURN =
+  "Read the notes titled Harbour Lights and Tide Tables, one at a time, then say in two sentences " +
+  "which should open the story and why.";
+const FOLLOW_UP_TURN = "Now suggest a chapter title in five words or fewer.";
+const IMAGE_TOOL_TURN =
+  "Read the note titled Harbour Lights. It contains a picture: tell me its main colour in one word.";
+
+/** 1 by 1 red pixel, invented content for the image-in-a-tool-result probe. */
+const RED_PIXEL =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const CAPTURE_CAP = 2048;
+const SIZE_CAP = 4096;
+const TINY_CAP = 16;
+
+/** Each catalog model's effort list, so a probe asks only for an effort the model takes. */
+function catalogEfforts() {
+  const catalog = JSON.parse(readFileSync(join(ROOT, "src/providers/catalogData.json"), "utf8"));
+  return new Map(
+    catalog.providers.openai.map((entry) => [entry.modelId, entry.reasoningEfforts ?? []])
+  );
+}
+const EFFORTS_BY_MODEL = catalogEfforts();
+
+/** `{ reasoning: { effort } }` with the first of `wanted` the model lists, or nothing. */
+function effortFor(model, ...wanted) {
+  const listed = EFFORTS_BY_MODEL.get(model) ?? [];
+  const effort = wanted.find((value) => listed.includes(value));
+  return effort ? { reasoning: { effort } } : {};
+}
+
+function userTurn(text) {
+  return { role: "user", content: text };
+}
+
+/** The tool's answer to a call: the invented note named by its `title` argument. */
+function noteFor(call) {
+  let title = "";
+  try {
+    title = String(JSON.parse(call.arguments).title ?? "").toLowerCase();
+  } catch {
+    // Malformed arguments get the not-found answer, as the plugin's tools would give.
+  }
+  return NOTES[title] ?? `No note titled "${title}".`;
+}
+
+function toolBody(model, input, cap, extra = {}) {
+  return {
+    ...baseBody(model, cap),
+    input,
+    tools: [VAULT_NAMESPACE],
+    parallel_tool_calls: false,
+    ...extra,
+  };
+}
+
+/**
+ * The next request after `source`: everything it was sent, every output item it returned in its
+ * original order, and an answer to each call it made. Null when it made no call, so a chain ends
+ * where the model stopped calling tools.
+ */
+function continueAfterCalls(model, source, cap, extra, output = (call) => noteFor(call)) {
+  const calls = (source?.output ?? []).filter((item) => item.type === "function_call");
+  if (!source?.sentInput || calls.length === 0) return null;
+  return toolBody(
+    model,
+    [
+      ...source.sentInput,
+      ...source.output,
+      ...calls.map((call) => ({ type: "function_call_output", call_id: call.call_id, output: output(call) })),
+    ],
+    cap,
+    extra
+  );
+}
+
+/** The second turn of a conversation whose first turn is `call` then `answer`. */
+function secondTurn(model, call, answer, extra) {
+  if (!call?.sentInput || !answer?.sentInput || !answer.output) return null;
+  return {
+    ...baseBody(model, CAPTURE_CAP),
+    input: [...answer.sentInput, ...answer.output, userTurn(FOLLOW_UP_TURN)],
+    tools: [VAULT_NAMESPACE],
+    parallel_tool_calls: false,
+    ...extra,
+  };
+}
+
+const CAPTURE_PROBES = [
+  {
+    id: "text",
+    asks: "S1: a plain text reply, raw events kept",
+    build: (model) => ({ ...baseBody(model, CAPTURE_CAP), input: textInput() }),
+  },
+  {
+    id: "tool",
+    asks: "S1: a namespaced tool call at effort medium where listed",
+    build: (model) =>
+      toolBody(
+        model,
+        [{ role: "developer", content: DEVELOPER }, userTurn(CAPTURE_TOOL_TURN)],
+        CAPTURE_CAP,
+        effortFor(model, "medium")
+      ),
+  },
+  {
+    id: "tool:answer",
+    asks: "S1: that call's output items and the tool result sent back; the turn's answer",
+    build: (model, earlier) =>
+      continueAfterCalls(model, earlier.tool, CAPTURE_CAP, effortFor(model, "medium")),
+  },
+  {
+    id: "cap",
+    asks: "S1: a reply cut off by a tiny output cap",
+    build: (model) => ({
+      ...baseBody(model, TINY_CAP),
+      input: [{ role: "developer", content: DEVELOPER }, userTurn(THINKING_TURN)],
+      ...effortFor(model, "low"),
+    }),
+  },
+  {
+    id: "turn2",
+    asks: "S3: a second turn carrying the first turn's items, reasoning included, same model",
+    build: (model, earlier) =>
+      secondTurn(model, earlier.tool, earlier["tool:answer"], effortFor(model, "medium")),
+  },
+  {
+    id: "turn2:other",
+    asks: "S3: the same second turn sent to a different model (the next one chosen)",
+    build: (model, earlier, context) =>
+      context.partner
+        ? secondTurn(
+            context.partner,
+            earlier.tool,
+            earlier["tool:answer"],
+            effortFor(context.partner, "medium")
+          )
+        : null,
+  },
+  {
+    id: "size:1",
+    asks: "S2: two notes to read at effort high, first round",
+    build: (model) =>
+      toolBody(
+        model,
+        [{ role: "developer", content: DEVELOPER }, userTurn(HARD_TOOL_TURN)],
+        SIZE_CAP,
+        effortFor(model, "high")
+      ),
+  },
+  {
+    id: "size:2",
+    asks: "S2: second round",
+    build: (model, earlier) =>
+      continueAfterCalls(model, earlier["size:1"], SIZE_CAP, effortFor(model, "high")),
+  },
+  {
+    id: "size:3",
+    asks: "S2: third round, if the model is still calling",
+    build: (model, earlier) =>
+      continueAfterCalls(model, earlier["size:2"], SIZE_CAP, effortFor(model, "high")),
+  },
+  {
+    id: "temperature+effort",
+    asks: "S4: temperature 0.7 with effort low",
+    build: (model) => {
+      const effort = effortFor(model, "low");
+      if (!effort.reasoning) return null;
+      return { ...baseBody(model, CAPTURE_CAP), input: textInput(), temperature: 0.7, ...effort };
+    },
+  },
+  {
+    id: "image",
+    asks: "S6: a tool call whose result will carry an image",
+    build: (model) =>
+      toolBody(
+        model,
+        [{ role: "developer", content: DEVELOPER }, userTurn(IMAGE_TOOL_TURN)],
+        CAPTURE_CAP,
+        effortFor(model, "low")
+      ),
+  },
+  {
+    id: "image:answer",
+    asks: "S6: the tool result as an array with an input_image part",
+    build: (model, earlier) =>
+      continueAfterCalls(model, earlier.image, CAPTURE_CAP, effortFor(model, "low"), (call) => [
+        { type: "input_text", text: noteFor(call) },
+        { type: "input_image", image_url: RED_PIXEL },
+      ]),
+  },
+];
+
+// ─── S7: history rebuilt the way the plugin stores it (Responses client plan) ───────────────
+
+/**
+ * The plugin does not keep OpenAI's message or call item ids; it keeps the reasoning items
+ * verbatim (the capsule), the prose, each call's id, name and arguments, and the message
+ * `phase`. These items are what it can rebuild: no `id`, no `status`.
+ */
+function rebuildOutput(output) {
+  return (output ?? []).map((item) => {
+    if (item.type === "reasoning") return item;
+    if (item.type === "function_call") {
+      return {
+        type: "function_call",
+        call_id: item.call_id,
+        name: item.name,
+        ...(item.namespace ? { namespace: item.namespace } : {}),
+        arguments: item.arguments,
+      };
+    }
+    if (item.type === "message") {
+      return {
+        type: "message",
+        role: "assistant",
+        content: [{ type: "output_text", text: outputText([item]) }],
+        ...(item.phase ? { phase: item.phase } : {}),
+      };
+    }
+    return item;
+  });
+}
+
+function rebuiltContinuation(model, source, extra) {
+  const calls = (source?.output ?? []).filter((item) => item.type === "function_call");
+  if (!source?.sentInput || calls.length === 0) return null;
+  return toolBody(
+    model,
+    [
+      ...source.sentInput,
+      ...rebuildOutput(source.output),
+      ...calls.map((call) => ({ type: "function_call_output", call_id: call.call_id, output: noteFor(call) })),
+    ],
+    CAPTURE_CAP,
+    extra
+  );
+}
+
+const REBUILT_PROBES = [
+  {
+    id: "tool",
+    asks: "a namespaced tool call at effort medium where listed (the source turn)",
+    build: (model) =>
+      toolBody(
+        model,
+        [{ role: "developer", content: DEVELOPER }, userTurn(CAPTURE_TOOL_TURN)],
+        CAPTURE_CAP,
+        effortFor(model, "medium")
+      ),
+  },
+  {
+    id: "rebuilt:call",
+    asks: "S7: reasoning verbatim, then the call rebuilt without id or status, then the result",
+    build: (model, earlier) => rebuiltContinuation(model, earlier.tool, effortFor(model, "medium")),
+  },
+  {
+    id: "rebuilt:turn2",
+    asks: "S7: a second turn whose first turn is rebuilt (message without id, phase kept)",
+    build: (model, earlier) => {
+      const answer = earlier["rebuilt:call"];
+      if (!answer?.sentInput || !answer.output) return null;
+      return {
+        ...baseBody(model, CAPTURE_CAP),
+        input: [...answer.sentInput, ...rebuildOutput(answer.output), userTurn(FOLLOW_UP_TURN)],
+        tools: [VAULT_NAMESPACE],
+        parallel_tool_calls: false,
+        ...effortFor(model, "medium"),
+      };
+    },
+  },
+];
+
+/** Like `readStream`, but keeps every event payload, for fixtures. */
+async function readCaptureStream(stream) {
+  const raw = [];
+  const [forRecord, forRaw] = stream.tee();
+  const [record] = await Promise.all([
+    readStream(forRecord),
+    eachEvent(forRaw, (event) => raw.push(event)),
+  ]);
+  return { ...record, rawEvents: raw, text: outputText(record.output) };
+}
+
+function outputText(output) {
+  return (output ?? [])
+    .filter((item) => item.type === "message")
+    .flatMap((item) => item.content ?? [])
+    .filter((part) => part.type === "output_text")
+    .map((part) => part.text)
+    .join("");
+}
+
+/** S2: per response, the reasoning items' sizes and where they sit among the output items. */
+function reasoningShape(output) {
+  const items = output ?? [];
+  return {
+    order: items.map((item) => item.type),
+    reasoningItems: items.filter((item) => item.type === "reasoning").length,
+    largestEncrypted: Math.max(
+      0,
+      ...items
+        .filter((item) => item.type === "reasoning")
+        .map((item) => String(item.encrypted_content ?? "").length)
+    ),
+    outputJsonChars: JSON.stringify(items).length,
+  };
+}
+
 const SUITES = {
   responses: { id: "responses", path: "/responses", probes: PROBES, read: readStream },
   chat: { id: "chat", path: "/chat/completions", probes: CHAT_PROBES, read: readChatStream },
@@ -509,6 +833,32 @@ const SUITES = {
     path: "/chat/completions",
     probes: CHAT_EFFORT_PROBES,
     read: readChatStream,
+  },
+  capture: {
+    id: "responses-capture",
+    path: "/responses",
+    probes: CAPTURE_PROBES,
+    read: readCaptureStream,
+    keepEverything: true,
+    resendOnCredit: true,
+    planModels: ["gpt-5.4-mini", "gpt-5.6-terra", "gpt-6.1-terra", "gpt-6-astra", "gpt-4.1-mini"],
+  },
+  rebuilt: {
+    id: "responses-rebuilt",
+    path: "/responses",
+    probes: REBUILT_PROBES,
+    read: readCaptureStream,
+    keepEverything: true,
+    resendOnCredit: true,
+    planModels: [
+      "gpt-4.1-mini",
+      "gpt-5.4-mini",
+      "gpt-5.5",
+      "gpt-5.6-terra",
+      "gpt-6.1-terra",
+      "gpt-6.2-sol",
+      "o3",
+    ],
   },
 };
 
@@ -529,15 +879,29 @@ function describeCall(call) {
 
 // ─── running a model ────────────────────────────────────────────────────────────────────────
 
-async function probeModel(key, suite, model, onResult) {
+async function probeModel(key, suite, model, onResult, context = {}) {
   const results = {};
   for (const probe of suite.probes) {
-    const body = probe.build(model, results);
-    const result = body ? await send(key, suite, body) : { outcome: "skipped" };
+    const body = probe.build(model, results, context);
+    const result = body ? await sendOnce(key, suite, body) : { outcome: "skipped" };
+    if (body?.model && body.model !== model) result.sentTo = body.model;
+    if (body) result.sentInput = body.input;
     results[probe.id] = result;
     onResult(model, probe.id, result);
   }
   return results;
+}
+
+/**
+ * `send`, plus S5 for the capture suite: a request refused for credit after acceptance is resent
+ * once, identically, and both answers are kept. The resend's answer is the one later probes build
+ * on, so a refusal does not end a chain.
+ */
+async function sendOnce(key, suite, body) {
+  const first = await send(key, suite, body);
+  if (!suite.resendOnCredit || first.outcome !== "validated") return first;
+  const second = await send(key, suite, body);
+  return { ...second, firstAttempt: { outcome: first.outcome, error: first.error } };
 }
 
 async function inPool(items, size, work) {
@@ -590,17 +954,50 @@ function rejections(results) {
   return [...groups.entries()].map(([key, models]) => `${key}\n    ${models.join(", ")}`);
 }
 
-/** The record on disk: everything except the output items themselves. */
-function forDisk(results) {
+/**
+ * The record on disk: everything except the output items and the sent input, unless the suite
+ * keeps everything (the capture suite, whose output items are its fixtures). Request ids are
+ * never written.
+ */
+function forDisk(results, suite) {
   const out = {};
   for (const [model, probes] of Object.entries(results)) {
     out[model] = {};
     for (const [id, result] of Object.entries(probes)) {
-      const { output: _output, ...kept } = result;
-      out[model][id] = kept;
+      const { output, sentInput, requestId: _requestId, ...kept } = result;
+      out[model][id] = suite.keepEverything
+        ? { ...kept, sentInput, output, reasoning: output ? reasoningShape(output) : null }
+        : kept;
     }
   }
   return out;
+}
+
+/** The capture suite's answers to S2 to S6, one line each per model. */
+function captureSummary(models, results) {
+  const lines = [];
+  for (const model of models) {
+    const r = results[model] ?? {};
+    const shapes = ["tool", "tool:answer", "turn2", "size:1", "size:2", "size:3"]
+      .map((id) => r[id]?.output && reasoningShape(r[id].output))
+      .filter(Boolean);
+    const largest = Math.max(0, ...shapes.map((shape) => shape.largestEncrypted));
+    const most = Math.max(0, ...shapes.map((shape) => shape.reasoningItems));
+    const orders = [...new Set(shapes.map((shape) => shape.order.join(">")))];
+    const resent = Object.values(r).filter((result) => result.firstAttempt);
+    lines.push(
+      `  ${model}\n` +
+        `    S2 largest encrypted_content ${largest} chars, at most ${most} reasoning items per response\n` +
+        `       output orders: ${orders.join("  |  ") || "none"}\n` +
+        `    S3 turn2 ${r.turn2?.outcome ?? "?"}, sent to ${r["turn2:other"]?.sentTo ?? "-"}: ` +
+        `${r["turn2:other"]?.outcome ?? "?"}\n` +
+        `    S4 temperature+effort ${r["temperature+effort"]?.outcome ?? "?"}\n` +
+        `    S5 resends after a credit refusal: ${resent.length}, then ` +
+        `${resent.map((result) => result.outcome).join(", ") || "none needed"}\n` +
+        `    S6 image in tool result ${r["image:answer"]?.outcome ?? "?"}: "${(r["image:answer"]?.text ?? "").slice(0, 40)}"`
+    );
+  }
+  return lines.join("\n");
 }
 
 function totals(results) {
@@ -631,15 +1028,20 @@ function catalogModels() {
 
 const isPro = (model) => /-pro$/.test(model);
 
-async function askModels(terminal, reachable) {
+async function askModels(terminal, reachable, suite) {
   const standard = reachable.filter((model) => !isPro(model));
   const pro = reachable.filter(isPro);
+  const planned = (suite.planModels ?? []).filter((model) => reachable.includes(model));
   const choice = await terminal.choose("Which models", [
+    ...(planned.length > 0
+      ? [{ label: "The plan's models", detail: planned.join(", "), value: "planned" }]
+      : []),
     { label: "Every model except pro", detail: `${standard.length} models`, value: "standard" },
     { label: "Every model", detail: `${reachable.length}, pro models cost the most`, value: "all" },
     { label: "Pro models only", detail: `${pro.length} models`, value: "pro" },
     { label: "One model", detail: "pick from a list", value: "one" },
   ]);
+  if (choice === "planned") return planned;
   if (choice === "standard") return standard;
   if (choice === "all") return reachable;
   if (choice === "pro") return pro;
@@ -676,8 +1078,18 @@ async function main() {
         detail: "each effort value, and temperature with an effort",
         value: SUITES.chatEffort,
       },
+      {
+        label: "Responses, capture",
+        detail: "raw streams, reasoning replay and sizes (Responses client plan, Stage 0)",
+        value: SUITES.capture,
+      },
+      {
+        label: "Responses, rebuilt history",
+        detail: "history replayed the way the plugin stores it (Responses client plan, S7)",
+        value: SUITES.rebuilt,
+      },
     ]);
-    const models = await askModels(terminal, reachable);
+    const models = await askModels(terminal, reachable, suite);
     const probes = suite.probes;
     const requests = models.length * probes.length;
     terminal.say(
@@ -697,7 +1109,9 @@ async function main() {
       terminal.status(`${done}/${requests}  ${model}  ${id}: ${result.outcome}`);
     };
     await inPool(models, MODELS_IN_FLIGHT, async (model) => {
-      results[model] = await probeModel(key, suite, model, onResult);
+      const index = models.indexOf(model);
+      const partner = models.length > 1 ? models[(index + 1) % models.length] : null;
+      results[model] = await probeModel(key, suite, model, onResult, { partner });
     });
     terminal.status("");
 
@@ -713,7 +1127,7 @@ async function main() {
       probes: probes.map(({ id, asks }) => ({ id, asks })),
       notOnAccount: missing,
       usage: sum,
-      results: forDisk(results),
+      results: forDisk(results, suite),
     };
     writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
 
@@ -723,6 +1137,7 @@ async function main() {
     terminal.say("  ERR: failed after acceptance or never answered   -: skipped, nothing to replay");
     const grouped = rejections(results);
     if (grouped.length > 0) terminal.say(`\n  Not accepted:\n\n  ${grouped.join("\n\n  ")}`);
+    if (suite === SUITES.capture) terminal.say(`\n${captureSummary(ordered, results)}`);
     terminal.say(
       `\n  ${sum.requests} requests, ${sum.input} input tokens, ${sum.output} output tokens` +
         ` (${sum.reasoning} of them reasoning).`

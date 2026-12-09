@@ -1,4 +1,10 @@
-import type { CompletionModel, EmbeddingModel, ModelRole, ProviderOption } from "../shared/types";
+import type {
+  ApiReasoningEffort,
+  CompletionModel,
+  EmbeddingModel,
+  ModelRole,
+  ProviderOption,
+} from "../shared/types";
 import { modelKey } from "../shared/modelKeys";
 import catalogData from "./catalogData.json";
 
@@ -19,6 +25,20 @@ export interface CatalogEntry {
   role: ModelRole;
   contextWindowSize?: number;
   vision?: boolean;
+  /** OpenAI request facts from the feed; see {@link CompletionModel.sampling}. */
+  sampling?: boolean;
+  /** See {@link CompletionModel.reasoningEfforts}. */
+  reasoningEfforts?: ApiReasoningEffort[];
+}
+
+/**
+ * What the catalog knows about how to address an OpenAI model. Null for a model the
+ * catalog does not describe (discovered or added after the last release), which gets
+ * the standard request body.
+ */
+export interface OpenAIRequestFacts {
+  sampling: boolean;
+  reasoningEfforts: ApiReasoningEffort[];
 }
 
 interface CatalogFile {
@@ -44,7 +64,22 @@ function toCompletionModel(provider: ProviderOption, entry: CatalogEntry): Compl
     provider,
     ...(entry.contextWindowSize ? { contextWindowSize: entry.contextWindowSize } : {}),
     ...(typeof entry.vision === "boolean" ? { vision: entry.vision } : {}),
+    ...(typeof entry.sampling === "boolean" ? { sampling: entry.sampling } : {}),
+    ...(entry.reasoningEfforts ? { reasoningEfforts: entry.reasoningEfforts } : {}),
   };
+}
+
+/**
+ * The request facts for an OpenAI model id, read from the same catalog entry the model
+ * picker shows. An entry the feed gave no parameter list (no `sampling` field) is treated
+ * as unknown, like an id the catalog lacks.
+ */
+export function getOpenAIRequestFacts(modelId: string): OpenAIRequestFacts | null {
+  const entry = getCatalogEntries("openai").find(
+    (candidate) => candidate.modelId === modelId && candidate.role === "completion",
+  );
+  if (typeof entry?.sampling !== "boolean") return null;
+  return { sampling: entry.sampling, reasoningEfforts: entry.reasoningEfforts ?? [] };
 }
 
 export function getCatalogCompletionModels(provider: ProviderOption): CompletionModel[] {

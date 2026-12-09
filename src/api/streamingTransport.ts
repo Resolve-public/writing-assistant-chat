@@ -1,6 +1,7 @@
 import * as http from "http";
 import * as https from "https";
 import { createAbortError, throwIfError } from "./httpTransport";
+import { apiHttpErrorFromBody } from "./apiHttpError";
 
 /** Extracts a text delta from a parsed SSE JSON payload. Returns null if the event is not a text delta. */
 export type DeltaExtractor = (json: unknown) => string | null;
@@ -200,15 +201,7 @@ export async function* streamFetch(
   });
   if (!res.ok) {
     const errorBody = await res.text().catch(() => "");
-    let message = `HTTP ${res.status}`;
-    try {
-      const parsed = JSON.parse(errorBody) as Record<string, unknown>;
-      const err = parsed.error as Record<string, unknown> | undefined;
-      if (typeof err?.message === "string") message += `: ${err.message}`;
-    } catch {
-      if (errorBody.length > 0 && errorBody.length < 200) message += `: ${errorBody}`;
-    }
-    throw new Error(message);
+    throw apiHttpErrorFromBody(res.status, errorBody);
   }
   if (!res.body) throw new Error("No response body");
 
