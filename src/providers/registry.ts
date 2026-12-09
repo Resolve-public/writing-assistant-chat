@@ -6,11 +6,22 @@ import { PROVIDER_DESCRIPTORS } from "./descriptors";
 import { LMStudioClient } from "../api/LMStudioClient";
 import { AnthropicClient } from "../api/AnthropicClient";
 import { OpenAIClient } from "../api/OpenAIClient";
+import { OpenAIResponsesClient } from "../api/OpenAIResponsesClient";
 import { ClaudeCodeClient } from "../api/ClaudeCodeClient";
 import type { ClaudeCodeRuntime } from "../api/ClaudeCodeClient";
 
 export function getProviderDescriptor(id: ProviderOption): ProviderDescriptor {
   return PROVIDER_DESCRIPTORS[id];
+}
+
+/**
+ * Whether the `openai` provider points at OpenAI itself. Only then does it speak the Responses
+ * API; any other base URL is treated as an OpenAI-compatible gateway, which may implement Chat
+ * Completions only, and keeps that client. Case and a trailing slash do not matter.
+ */
+export function isOpenAIDefaultBaseUrl(baseUrl: string): boolean {
+  const normalize = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();
+  return normalize(baseUrl) === normalize(PROVIDER_DESCRIPTORS.openai.defaultBaseUrl ?? "");
 }
 
 export function createChatClient(
@@ -24,11 +35,13 @@ export function createChatClient(
   switch (provider) {
     case "anthropic":
       return new AnthropicClient(() => credentials.resolve("anthropic"));
-    case "openai":
-      return new OpenAIClient(
-        () => credentials.resolve("openai"),
-        providerSettings.openai.baseUrl
-      );
+    case "openai": {
+      const baseUrl = providerSettings.openai.baseUrl;
+      const resolveKey = () => credentials.resolve("openai");
+      return isOpenAIDefaultBaseUrl(baseUrl)
+        ? new OpenAIResponsesClient(resolveKey, baseUrl)
+        : new OpenAIClient(resolveKey, baseUrl);
+    }
     case "lmstudio":
       return new LMStudioClient(
         providerSettings.lmstudio.baseUrl,

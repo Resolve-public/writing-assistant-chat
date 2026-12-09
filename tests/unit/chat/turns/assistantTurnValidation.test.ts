@@ -509,6 +509,10 @@ describe("validateProviderReplayCapsule", () => {
           },
         },
       ],
+      itemRefs: [
+        { position: 2, type: "message", id: "msg_fixture_1", phase: "commentary" },
+        { position: 3, type: "function_call", id: "fc_fixture_1", callId: "call_fixture_1" },
+      ],
     };
   }
 
@@ -583,6 +587,48 @@ describe("validateProviderReplayCapsule", () => {
       ok: false,
       reason: { code: "capsule_too_large" },
     });
+  });
+
+  // Amendment (S7 dropped): the ids of the message and call items, and each message's phase,
+  // so history is rebuilt exactly as OpenAI returned it.
+  it("rejects malformed item references", () => {
+    const cases: Array<(value: OpenAIReplayCapsule) => void> = [
+      (value) => {
+        delete (value.itemRefs[1] as { callId?: string }).callId;
+      },
+      (value) => {
+        (value.itemRefs[0] as { phase?: string }).phase = "draft";
+      },
+      (value) => {
+        value.itemRefs[0].id = "";
+      },
+      (value) => {
+        (value.itemRefs[0] as { type: string }).type = "reasoning";
+      },
+      (value) => {
+        value.itemRefs[0].position = 1; // taken by a reasoning item
+      },
+      (value) => {
+        value.itemRefs[1].position = 2; // not strictly increasing
+      },
+      (value) => {
+        (value.itemRefs[0] as unknown as Record<string, unknown>).status = "completed";
+      },
+    ];
+    for (const mutate of cases) {
+      const value = openaiCapsule();
+      mutate(value);
+      expect(validateProviderReplayCapsule(value)).toMatchObject({
+        ok: false,
+        reason: { code: "capsule_block_invalid" },
+      });
+    }
+  });
+
+  it("accepts a message reference with no phase (older models send none)", () => {
+    const value = openaiCapsule();
+    delete (value.itemRefs[0] as { phase?: string }).phase;
+    expect(validateProviderReplayCapsule(value)).toMatchObject({ ok: true });
   });
 
   it("rejects an unknown provider", () => {

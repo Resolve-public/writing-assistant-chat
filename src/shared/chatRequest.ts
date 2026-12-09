@@ -170,6 +170,11 @@ export interface ChatRequest {
   messages: ChatTurn[];
   /** Actual fidelity selected while projecting the persisted request history. */
   replayEvidence?: AssistantReplayEvidence;
+  /**
+   * OpenAI only: the conversation id, sent as `prompt_cache_key` so models before GPT-5.6
+   * route this conversation's growing prefix to one cache. Unset elsewhere.
+   */
+  promptCacheKey?: string;
   /** Anthropic prompt caching settings. Attached when the active model has caching enabled. */
   anthropicCacheSettings?: AnthropicCacheSettings;
   /** Tool definitions to include in the request. null/undefined = no tools. */

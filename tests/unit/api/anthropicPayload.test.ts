@@ -124,6 +124,7 @@ describe("buildAnthropicMessages", () => {
               },
             },
           ],
+          itemRefs: [],
         },
       },
       { role: "tool", content: "ok", toolCallId: "tc1" },

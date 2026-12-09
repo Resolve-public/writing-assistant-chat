@@ -255,6 +255,7 @@ describe("runToolLoop replay capsule on every path", () => {
         },
       },
     ],
+    itemRefs: [],
   };
   const ANTHROPIC_CAPSULE: ProviderReplayCapsule = {
     provider: "anthropic",

@@ -40,8 +40,17 @@ export function isRetryable(error: unknown): boolean {
   // Never retry user-initiated abort
   if (error.name === "AbortError") return false;
 
-  // OpenAI answers an exhausted balance with a 429 that is not a rate limit.
-  if (error instanceof ApiHttpError && error.code === "insufficient_quota") return false;
+  if (error instanceof ApiHttpError) {
+    // OpenAI answers an exhausted balance with a 429 (Chat Completions) or an in-stream
+    // error (Responses) that is not a rate limit; waiting does not fix it.
+    if (error.code === "insufficient_quota" || error.code === "credit_balance_exhausted") {
+      return false;
+    }
+    // An error raised inside a 200 stream carries no failing status; its code decides.
+    if (error.status === 200) {
+      return error.code === "server_error" || error.code === "rate_limit_exceeded";
+    }
+  }
 
   const message = error.message;
 

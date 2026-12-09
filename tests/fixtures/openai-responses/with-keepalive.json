@@ -1,0 +1,446 @@
+[
+ {
+  "type": "response.created",
+  "response": {
+   "id": "resp_fixture_1",
+   "object": "response",
+   "created_at": 1796847559,
+   "status": "in_progress",
+   "access_programs": null,
+   "background": false,
+   "completed_at": null,
+   "error": null,
+   "frequency_penalty": 0,
+   "image": {
+    "context_compression": "disabled"
+   },
+   "incomplete_details": null,
+   "input_transformations": [],
+   "instructions": null,
+   "max_output_tokens": 2048,
+   "max_tool_calls": null,
+   "model": "gpt-5-pro-2025-10-06",
+   "moderation": null,
+   "output": [],
+   "parallel_tool_calls": false,
+   "presence_penalty": 0,
+   "previous_response_id": null,
+   "prompt_cache_key": null,
+   "prompt_cache_retention": "in_memory",
+   "reasoning": {
+    "context": "current_turn",
+    "effort": "high",
+    "mode": "pro",
+    "summary": null
+   },
+   "safety_identifier": null,
+   "service_tier": "auto",
+   "store": false,
+   "temperature": 1,
+   "text": {
+    "format": {
+     "type": "text"
+    },
+    "verbosity": "medium"
+   },
+   "tool_choice": "auto",
+   "tool_usage": {
+    "image_gen": {
+     "input_tokens": 0,
+     "input_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "output_tokens": 0,
+     "output_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "total_tokens": 0
+    },
+    "web_search": {
+     "num_requests": 0
+    }
+   },
+   "tools": [
+    {
+     "type": "namespace",
+     "description": "Tools that read the user's notes.",
+     "name": "vault",
+     "tools": [
+      {
+       "type": "function",
+       "description": "Read a note from the vault by its title.",
+       "name": "read_note",
+       "output_schema": null,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "description": "The note's title."
+         }
+        },
+        "required": [
+         "title"
+        ],
+        "additionalProperties": false
+       },
+       "strict": true
+      }
+     ]
+    }
+   ],
+   "top_logprobs": 0,
+   "top_p": 1,
+   "truncation": "disabled",
+   "usage": null,
+   "user": null,
+   "metadata": {}
+  },
+  "sequence_number": 0
+ },
+ {
+  "type": "response.in_progress",
+  "response": {
+   "id": "resp_fixture_1",
+   "object": "response",
+   "created_at": 1796847559,
+   "status": "in_progress",
+   "access_programs": null,
+   "background": false,
+   "completed_at": null,
+   "error": null,
+   "frequency_penalty": 0,
+   "image": {
+    "context_compression": "disabled"
+   },
+   "incomplete_details": null,
+   "input_transformations": [],
+   "instructions": null,
+   "max_output_tokens": 2048,
+   "max_tool_calls": null,
+   "model": "gpt-5-pro-2025-10-06",
+   "moderation": null,
+   "output": [],
+   "parallel_tool_calls": false,
+   "presence_penalty": 0,
+   "previous_response_id": null,
+   "prompt_cache_key": null,
+   "prompt_cache_retention": "in_memory",
+   "reasoning": {
+    "context": "current_turn",
+    "effort": "high",
+    "mode": "pro",
+    "summary": null
+   },
+   "safety_identifier": null,
+   "service_tier": "auto",
+   "store": false,
+   "temperature": 1,
+   "text": {
+    "format": {
+     "type": "text"
+    },
+    "verbosity": "medium"
+   },
+   "tool_choice": "auto",
+   "tool_usage": {
+    "image_gen": {
+     "input_tokens": 0,
+     "input_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "output_tokens": 0,
+     "output_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "total_tokens": 0
+    },
+    "web_search": {
+     "num_requests": 0
+    }
+   },
+   "tools": [
+    {
+     "type": "namespace",
+     "description": "Tools that read the user's notes.",
+     "name": "vault",
+     "tools": [
+      {
+       "type": "function",
+       "description": "Read a note from the vault by its title.",
+       "name": "read_note",
+       "output_schema": null,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "description": "The note's title."
+         }
+        },
+        "required": [
+         "title"
+        ],
+        "additionalProperties": false
+       },
+       "strict": true
+      }
+     ]
+    }
+   ],
+   "top_logprobs": 0,
+   "top_p": 1,
+   "truncation": "disabled",
+   "usage": null,
+   "user": null,
+   "metadata": {}
+  },
+  "sequence_number": 1
+ },
+ {
+  "type": "keepalive",
+  "sequence_number": 2
+ },
+ {
+  "type": "response.output_item.added",
+  "item": {
+   "id": "rs_fixture_1",
+   "type": "reasoning",
+   "content": [],
+   "encrypted_content": "gAAAA-fixture-encrypted-1",
+   "summary": []
+  },
+  "output_index": 0,
+  "sequence_number": 3
+ },
+ {
+  "type": "response.output_item.done",
+  "item": {
+   "id": "rs_fixture_1",
+   "type": "reasoning",
+   "content": [],
+   "encrypted_content": "gAAAA-fixture-encrypted-2",
+   "summary": []
+  },
+  "output_index": 0,
+  "sequence_number": 4
+ },
+ {
+  "type": "response.output_item.added",
+  "item": {
+   "id": "msg_fixture_1",
+   "type": "message",
+   "status": "completed",
+   "content": [],
+   "role": "assistant"
+  },
+  "output_index": 1,
+  "sequence_number": 5
+ },
+ {
+  "type": "response.content_part.added",
+  "content_index": 0,
+  "item_id": "msg_fixture_1",
+  "output_index": 1,
+  "part": {
+   "type": "output_text",
+   "annotations": [],
+   "logprobs": [],
+   "text": ""
+  },
+  "sequence_number": 6
+ },
+ {
+  "type": "response.output_text.delta",
+  "content_index": 0,
+  "delta": "The Keeper's Endless Vigil",
+  "item_id": "msg_fixture_1",
+  "logprobs": [],
+  "obfuscation": "RfCkyM",
+  "output_index": 1,
+  "sequence_number": 7
+ },
+ {
+  "type": "response.output_text.done",
+  "content_index": 0,
+  "item_id": "msg_fixture_1",
+  "logprobs": [],
+  "output_index": 1,
+  "sequence_number": 8,
+  "text": "The Keeper's Endless Vigil"
+ },
+ {
+  "type": "response.content_part.done",
+  "content_index": 0,
+  "item_id": "msg_fixture_1",
+  "output_index": 1,
+  "part": {
+   "type": "output_text",
+   "annotations": [],
+   "logprobs": [],
+   "text": "The Keeper's Endless Vigil"
+  },
+  "sequence_number": 9
+ },
+ {
+  "type": "response.output_item.done",
+  "item": {
+   "id": "msg_fixture_1",
+   "type": "message",
+   "status": "completed",
+   "content": [
+    {
+     "type": "output_text",
+     "annotations": [],
+     "logprobs": [],
+     "text": "The Keeper's Endless Vigil"
+    }
+   ],
+   "role": "assistant"
+  },
+  "output_index": 1,
+  "sequence_number": 10
+ },
+ {
+  "type": "response.completed",
+  "response": {
+   "id": "resp_fixture_1",
+   "object": "response",
+   "created_at": 1796847559,
+   "status": "completed",
+   "access_programs": null,
+   "background": false,
+   "completed_at": 1796847610,
+   "error": null,
+   "frequency_penalty": 0,
+   "image": {
+    "context_compression": "disabled"
+   },
+   "incomplete_details": null,
+   "input_transformations": [],
+   "instructions": null,
+   "max_output_tokens": 2048,
+   "max_tool_calls": null,
+   "model": "gpt-5-pro-2025-10-06",
+   "moderation": null,
+   "output": [
+    {
+     "id": "rs_fixture_1",
+     "type": "reasoning",
+     "content": [],
+     "encrypted_content": "gAAAA-fixture-encrypted-3",
+     "summary": []
+    },
+    {
+     "id": "msg_fixture_1",
+     "type": "message",
+     "status": "completed",
+     "content": [
+      {
+       "type": "output_text",
+       "annotations": [],
+       "logprobs": [],
+       "text": "The Keeper's Endless Vigil"
+      }
+     ],
+     "role": "assistant"
+    }
+   ],
+   "parallel_tool_calls": false,
+   "presence_penalty": 0,
+   "previous_response_id": null,
+   "prompt_cache_key": null,
+   "prompt_cache_retention": "in_memory",
+   "reasoning": {
+    "context": "current_turn",
+    "effort": "high",
+    "mode": "pro",
+    "summary": null
+   },
+   "safety_identifier": null,
+   "service_tier": "default",
+   "store": false,
+   "temperature": 1,
+   "text": {
+    "format": {
+     "type": "text"
+    },
+    "verbosity": "medium"
+   },
+   "tool_choice": "auto",
+   "tool_usage": {
+    "image_gen": {
+     "input_tokens": 0,
+     "input_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "output_tokens": 0,
+     "output_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 0
+     },
+     "total_tokens": 0
+    },
+    "web_search": {
+     "num_requests": 0
+    }
+   },
+   "tools": [
+    {
+     "type": "namespace",
+     "description": "Tools that read the user's notes.",
+     "name": "vault",
+     "tools": [
+      {
+       "type": "function",
+       "description": "Read a note from the vault by its title.",
+       "name": "read_note",
+       "output_schema": null,
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "title": {
+          "type": "string",
+          "description": "The note's title."
+         }
+        },
+        "required": [
+         "title"
+        ],
+        "additionalProperties": false
+       },
+       "strict": true
+      }
+     ]
+    }
+   ],
+   "top_logprobs": 0,
+   "top_p": 1,
+   "truncation": "disabled",
+   "usage": {
+    "input_tokens": 246,
+    "input_tokens_details": {
+     "cache_write_tokens": 0,
+     "cache_write_tokens_details": {
+      "ttl_12h_tokens": 0,
+      "ttl_30m_tokens": 0
+     },
+     "cached_tokens": 0
+    },
+    "output_tokens": 908,
+    "output_tokens_details": {
+     "reasoning_tokens": 896
+    },
+    "total_tokens": 1154
+   },
+   "user": null,
+   "metadata": {}
+  },
+  "sequence_number": 11
+ }
+]

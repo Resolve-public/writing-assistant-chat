@@ -62,9 +62,9 @@ describe("resolveReasoningLevels", () => {
     expect(resolveReasoningLevels(model("anthropic"))).toEqual(["off", "low", "medium", "high"]);
   });
 
-  // Payload fix plan P5: OpenAI levels come from the catalog entry's effort list, mapped to
-  // plugin levels (`none` is `off`, `minimal` has no level), without `max`, which Chat
-  // Completions accepts on no model (M4). No list, or no entry, offers nothing.
+  // OpenAI levels come from the catalog entry's effort list, mapped to plugin levels (`none`
+  // is `off`, `minimal` has no level). The provider speaks the Responses API, which takes
+  // `max` (Responses client plan R8). No list, or no entry, offers nothing.
   it("offers an uncatalogued OpenAI model nothing (P4)", () => {
     expect(resolveReasoningLevels(model("openai"))).toEqual([]);
   });
@@ -77,7 +77,7 @@ describe("resolveReasoningLevels", () => {
     });
     expect(
       resolveReasoningLevels(withEfforts(["none", "low", "medium", "high", "xhigh", "max"])),
-    ).toEqual(["off", "low", "medium", "high", "xhigh"]);
+    ).toEqual(["off", "low", "medium", "high", "xhigh", "max"]);
     expect(resolveReasoningLevels(withEfforts(["minimal", "low", "medium", "high"]))).toEqual([
       "low", "medium", "high",
     ]);
@@ -87,7 +87,7 @@ describe("resolveReasoningLevels", () => {
   it("clamps a stored OpenAI level the model no longer offers to the default", () => {
     const sol = { ...model("openai"), reasoningEfforts: ["low", "medium", "high"] } as CompletionModel;
     expect(resolveModelReasoning({ [sol.id]: "on" }, sol)).toBeNull();
-    expect(resolveModelReasoning({ [sol.id]: "max" }, sol)).toBeNull();
+    expect(resolveModelReasoning({ [sol.id]: "xhigh" }, sol)).toBeNull();
     expect(resolveModelReasoning({ [sol.id]: "low" }, sol)).toBe("low");
   });
 

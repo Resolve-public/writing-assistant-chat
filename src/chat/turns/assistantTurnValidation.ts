@@ -40,6 +40,8 @@ export const ASSISTANT_TURN_MAX_REPLAY_CAPSULE_CHARS = 128 * 1024;
  */
 export const OPENAI_MAX_REPLAY_CAPSULE_CHARS = 256 * 1024;
 const OPENAI_MAX_REPLAY_ITEMS = 16;
+const OPENAI_MAX_ITEM_REFS = 64;
+const OPENAI_MESSAGE_PHASES: ReadonlySet<unknown> = new Set(["commentary", "final_answer"]);
 const MAX_REPLAY_MODEL_CHARS = 512;
 
 const MAX_PROVIDER_MESSAGE_ID_CHARS = 512;
@@ -224,7 +226,7 @@ function validateOpenAICapsule(
 ): ProviderReplayCapsuleValidationResult {
   const unexpected = unexpectedField(
     value,
-    new Set(["provider", "version", "model", "reasoningItems"]),
+    new Set(["provider", "version", "model", "reasoningItems", "itemRefs"]),
   );
   if (unexpected) return capsuleInvalid("capsule_field_unexpected", unexpected);
   if (value.version !== 1) {
@@ -265,7 +267,60 @@ function validateOpenAICapsule(
     if (itemFailure) return capsuleInvalid("capsule_block_invalid", itemFailure);
   }
 
+  if (!Array.isArray(value.itemRefs) || value.itemRefs.length > OPENAI_MAX_ITEM_REFS) {
+    return capsuleInvalid("capsule_blocks_invalid", "itemRefs");
+  }
+  const reasoningPositions = new Set(
+    (entries as Array<{ position: number }>).map((entry) => entry.position),
+  );
+  const refs = value.itemRefs as unknown[];
+  previousPosition = -1;
+  for (let index = 0; index < refs.length; index += 1) {
+    const path = `itemRefs[${index}]`;
+    const failure = openAIItemRefFailure(refs[index], path, previousPosition, reasoningPositions);
+    if (failure) return capsuleInvalid("capsule_block_invalid", failure);
+    previousPosition = (refs[index] as { position: number }).position;
+  }
+
   return { ok: true, value: value as unknown as ProviderReplayCapsule };
+}
+
+/**
+ * The path of the first thing wrong with one item reference, or null. Positions rise
+ * strictly and never share an index with a reasoning item: both lists index one `output`.
+ */
+function openAIItemRefFailure(
+  ref: unknown,
+  path: string,
+  previousPosition: number,
+  reasoningPositions: ReadonlySet<number>,
+): string | null {
+  if (!isRecord(ref)) return path;
+  const position = ref.position;
+  if (
+    typeof position !== "number" ||
+    !Number.isInteger(position) ||
+    position <= previousPosition ||
+    reasoningPositions.has(position)
+  ) {
+    return `${path}.position`;
+  }
+  if (!isBoundedNonEmptyString(ref.id, MAX_PROVIDER_MESSAGE_ID_CHARS)) return `${path}.id`;
+  if (ref.type === "message") {
+    const unexpected = unexpectedField(ref, new Set(["position", "type", "id", "phase"]), path);
+    if (unexpected) return unexpected;
+    if (ref.phase !== undefined && !OPENAI_MESSAGE_PHASES.has(ref.phase)) return `${path}.phase`;
+    return null;
+  }
+  if (ref.type === "function_call") {
+    const unexpected = unexpectedField(ref, new Set(["position", "type", "id", "callId"]), path);
+    if (unexpected) return unexpected;
+    if (!isBoundedNonEmptyString(ref.callId, MAX_PROVIDER_MESSAGE_ID_CHARS)) {
+      return `${path}.callId`;
+    }
+    return null;
+  }
+  return `${path}.type`;
 }
 
 /** The path of the first thing wrong with one reasoning item, or null when it is well formed. */

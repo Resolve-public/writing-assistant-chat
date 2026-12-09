@@ -335,6 +335,7 @@ describe("Phase 6 replay fidelity lowering", () => {
           },
         },
       ],
+      itemRefs: [],
     };
     const withCapsule = (replayCapsule: ProviderReplayCapsule) =>
       assistantMessage({

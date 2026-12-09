@@ -4,7 +4,7 @@ import {
   anthropicModelSupportsAdaptiveThinking,
   anthropicModelSupportsXhighEffort,
 } from "../api/buildAnthropicPayload";
-import { chatReasoningEfforts } from "../api/buildOpenAIChatPayload";
+import { responsesReasoningEfforts } from "../api/buildResponsesPayload";
 import { PROVIDER_DESCRIPTORS } from "./descriptors";
 
 /**
@@ -43,24 +43,27 @@ export function resolveReasoningLevels(
   return PROVIDER_DESCRIPTORS[model.provider].reasoningLevels;
 }
 
-/** The plugin level each Chat Completions effort is offered as; `minimal` has none. */
+/** The plugin level each OpenAI effort is offered as; `minimal` has none. */
 const OPENAI_EFFORT_LEVELS: Partial<Record<ApiReasoningEffort, ReasoningLevel>> = {
   none: "off",
   low: "low",
   medium: "medium",
   high: "high",
   xhigh: "xhigh",
+  max: "max",
 };
 
 /**
  * The provider-specific per-model layer for OpenAI (ADR-0017): the catalog entry's effort
- * list, through the same filter the request builder applies
- * ({@link ../api/buildOpenAIChatPayload.chatReasoningEfforts}), so the levels offered are
+ * list, read through the Responses builder's own accessor
+ * ({@link ../api/buildResponsesPayload.responsesReasoningEfforts}), so the levels offered are
  * exactly the levels whose effort gets sent. A model with no list, or none in the catalog,
- * offers nothing and is sent no effort.
+ * offers nothing and is sent no effort. On a custom base URL the provider speaks Chat
+ * Completions, which takes no `max`; that builder drops it, so Max there runs at the model's
+ * default.
  */
 function openaiCatalogLevels(model: CompletionModel): ReasoningLevel[] {
-  const efforts = chatReasoningEfforts({
+  const efforts = responsesReasoningEfforts({
     sampling: model.sampling ?? false,
     reasoningEfforts: model.reasoningEfforts ?? [],
   });

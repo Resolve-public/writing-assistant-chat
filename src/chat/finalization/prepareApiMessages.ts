@@ -358,6 +358,7 @@ export async function prepareApiMessages(
   const useModeTail =
     !disableBuiltinSystemPrompts &&
     (activeProvider === "anthropic" || isClaudeCode);
+  const conversationId = store.getActiveConversationId();
   const { systemPrompt: outSystemPrompt, modeTail } = splitSystemForTail({
     useModeTail,
     fullSystemPrompt: finalSystemPrompt,
@@ -382,6 +383,7 @@ export async function prepareApiMessages(
     rewrittenQuery,
     messages,
     replayEvidence: historyProjection.replayEvidence,
+    ...(activeProvider === "openai" && conversationId ? { promptCacheKey: conversationId } : {}),
     tools,
     ...(allowedToolNames ? { allowedToolNames } : {}),
     ...(toolSearch ? { toolSearch } : {}),

@@ -189,3 +189,19 @@ describe("ask_user direct request preparation", () => {
     }
   });
 });
+
+// Responses client plan R2 (G10): OpenAI routes a stable prompt_cache_key's prefix to one cache
+// on models before GPT-5.6; the conversation id is stable for exactly the prefix that grows.
+describe("prompt cache key", () => {
+  it("is the conversation id on OpenAI requests only", async () => {
+    expect((await prepare({ provider: "openai", agenticMode: false })).promptCacheKey).toBe(
+      "conversation-1",
+    );
+    expect(
+      (await prepare({ provider: "anthropic", agenticMode: false })).promptCacheKey,
+    ).toBeUndefined();
+    expect(
+      (await prepare({ provider: "lmstudio", agenticMode: false })).promptCacheKey,
+    ).toBeUndefined();
+  });
+});

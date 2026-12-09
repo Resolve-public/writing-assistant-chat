@@ -1,0 +1,6 @@
+[
+ {"type": "response.created", "sequence_number": 0, "response": {"id": "resp_fixture_1", "object": "response", "status": "in_progress", "model": "gpt-5.4", "output": [], "error": null, "incomplete_details": null, "usage": null}},
+ {"type": "response.in_progress", "sequence_number": 1, "response": {"id": "resp_fixture_1", "object": "response", "status": "in_progress", "model": "gpt-5.4", "output": [], "error": null, "incomplete_details": null, "usage": null}},
+ {"type": "error", "sequence_number": 2, "error": {"type": "insufficient_quota", "code": "credit_balance_exhausted", "param": null, "message": "You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/."}},
+ {"type": "response.failed", "sequence_number": 3, "response": {"id": "resp_fixture_1", "object": "response", "status": "failed", "model": "gpt-5.4", "output": [], "error": {"code": "credit_balance_exhausted", "message": "You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/."}, "incomplete_details": null, "usage": null}}
+]

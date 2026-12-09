@@ -523,16 +523,28 @@ export type AnthropicReplayCapsule = {
 };
 
 /**
- * OpenAI Responses reasoning items, as returned with `store: false`. OpenAI asks for every
- * output item to be sent back in its original order, so each item keeps its `position`, its
- * index in the response's `output` array. `model` is the model that produced them.
+ * What an OpenAI Responses emission needs to be sent back exactly as returned
+ * (`store: false`, history managed by the plugin). OpenAI asks for every output item in
+ * its original order, so each entry keeps its `position`, its index in the response's
+ * `output` array. Reasoning items are kept whole. For messages and calls the plugin
+ * already holds the prose and the call, so only what it lacks is kept: the item `id`, a
+ * message's `phase`, and the `call_id` that pairs a call reference with the plugin's call.
+ * `model` is the model that produced them, for diagnosis.
  */
 export type OpenAIReplayCapsule = {
   provider: "openai";
   version: 1;
   model: string;
   reasoningItems: Array<{ position: number; item: OpenAIReasoningItem }>;
+  itemRefs: OpenAIOutputItemRef[];
 };
+
+/** OpenAI's `phase` on an assistant message: prose before a tool call, or the answer. */
+export type OpenAIMessagePhase = "commentary" | "final_answer";
+
+export type OpenAIOutputItemRef =
+  | { position: number; type: "message"; id: string; phase?: OpenAIMessagePhase }
+  | { position: number; type: "function_call"; id: string; callId: string };
 
 /** One reasoning output item, field for field as the Responses API returns it. */
 export type OpenAIReasoningItem = {
