@@ -191,43 +191,21 @@
   @apply lmsa:pt-4;
 }
 
-/* ── Warning section, animated border shimmer ─────────────────────────── */
+/* ── Warning section, accent border ───────────────────────────────────── */
 
+/* A static 1px shadow ring, like the section card's hover edge. */
 .lmsa-kg-warning {
-  border-color: transparent;
+  box-shadow:
+    0 14px 34px var(--lmsa-shadow-subtle),
+    inset 0 1px 0 var(--lmsa-inset-highlight),
+    0 0 0 1px color-mix(in srgb, var(--lmsa-section-accent) 35%, var(--background-modifier-border));
 }
 
 .lmsa-kg-warning:hover {
-  border-color: transparent;
   box-shadow:
     0 14px 34px var(--lmsa-shadow-subtle),
-    inset 0 1px 0 var(--lmsa-inset-highlight);
-}
-
-.lmsa-kg-warning::before {
-  content: "";
-  @apply lmsa:pointer-events-none lmsa:absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--lmsa-border-angle),
-    transparent 0deg,
-    color-mix(in srgb, var(--lmsa-section-accent) 90%, white) 40deg,
-    transparent 80deg,
-    transparent 180deg,
-    color-mix(in srgb, var(--lmsa-section-accent) 90%, white) 220deg,
-    transparent 260deg,
-    transparent 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: lmsa-border-spin 5s linear infinite;
-  opacity: 0.55;
-  z-index: 0;
+    inset 0 1px 0 var(--lmsa-inset-highlight),
+    0 0 0 1px color-mix(in srgb, var(--lmsa-section-accent) 60%, var(--background-modifier-border));
 }
 
 /* ── Section header ────────────────────────────────────────────────────── */

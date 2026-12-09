@@ -1,16 +1,3 @@
-/* Animatable angle for the orbiting border beam */
-@property --lmsa-border-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes lmsa-border-spin {
-  to {
-    --lmsa-border-angle: 360deg;
-  }
-}
-
 /* ── Context chips ───────────────────────────────────────────────────────── */
 
 /* This row sits at the TOP of the bottom-anchored composer panel, so anything that grows
@@ -79,8 +66,12 @@
   );
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
+  /* The outline is the 1px spread shadow, not the border: it never shifts layout, and a shadow
+     transition costs nothing once it settles. Keep it static; a perpetual animation on this panel
+     cost real CPU at idle on modest hardware. */
   box-shadow:
     0 18px 48px rgba(0, 0, 0, 0.12),
+    0 0 0 1px color-mix(in srgb, var(--lmsa-mode-accent) 25%, var(--background-modifier-border)),
     inset 0 1px 0 var(--lmsa-inset-highlight);
   transition: border-color 200ms ease, box-shadow 200ms ease;
 }
@@ -90,71 +81,8 @@
   border-color: color-mix(in srgb, var(--lmsa-mode-accent) 45%, var(--background-modifier-border));
   box-shadow:
     0 24px 60px rgba(0, 0, 0, 0.14),
-    0 0 0 1px color-mix(in srgb, var(--lmsa-mode-accent) 24%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--lmsa-mode-accent) 65%, var(--background-modifier-border)),
     inset 0 1px 0 var(--lmsa-inset-highlight);
-}
-
-/* Idle ring, wide shimmer sweep, fades out on interaction */
-.lmsa-root .lmsa-chat-composer-panel::before {
-  content: "";
-  @apply lmsa:pointer-events-none lmsa:absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--lmsa-border-angle),
-    color-mix(in srgb, var(--lmsa-mode-accent) 30%, transparent) 0deg,
-    color-mix(in srgb, var(--lmsa-mode-accent) 85%, white) 115deg,
-    color-mix(in srgb, var(--lmsa-mode-accent) 30%, transparent) 230deg,
-    color-mix(in srgb, var(--lmsa-mode-accent) 30%, transparent) 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: lmsa-border-spin 15s linear infinite;
-  opacity: 0.55;
-  transition: opacity 900ms ease;
-  z-index: 0;
-}
-
-.lmsa-root .lmsa-chat-composer-panel:hover::before,
-.lmsa-root .lmsa-chat-composer-panel:focus-within::before {
-  opacity: 0;
-}
-
-/* Spinning neutron-star beam, always running, invisible at idle */
-.lmsa-root .lmsa-chat-composer-panel::after {
-  content: "";
-  @apply lmsa:pointer-events-none lmsa:absolute;
-  inset: -1px;
-  border-radius: inherit;
-  padding: 1.5px;
-  background: conic-gradient(
-    from var(--lmsa-border-angle),
-    transparent 0deg,
-    color-mix(in srgb, var(--lmsa-mode-accent) 90%, white) 40deg,
-    transparent 80deg,
-    transparent 180deg,
-    color-mix(in srgb, var(--lmsa-mode-accent) 90%, white) 220deg,
-    transparent 260deg,
-    transparent 360deg
-  );
-  -webkit-mask:
-    linear-gradient(#fff 0 0) content-box,
-    linear-gradient(#fff 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  animation: lmsa-border-spin 5s linear infinite;
-  opacity: 0;
-  transition: opacity 900ms ease;
-  z-index: 0;
-}
-
-.lmsa-root .lmsa-chat-composer-panel:hover::after,
-.lmsa-root .lmsa-chat-composer-panel:focus-within::after {
-  opacity: 1;
 }
 
 /* ── Staged attachments ──────────────────────────────────────────────────── */
