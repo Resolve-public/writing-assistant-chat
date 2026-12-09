@@ -38,6 +38,9 @@ dev/visual/out/
 dev/driver/out/
 dev/driver/.last.json
 
+# Live API probe records (per-model accept or reject results)
+dev/probe/out/
+
 # AI slop
 .claude/
 AGENTS.md

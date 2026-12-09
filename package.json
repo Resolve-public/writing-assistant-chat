@@ -19,6 +19,7 @@
     "test:coverage": "vitest run --coverage",
     "visual": "node dev/visual/run.mjs",
     "drive": "node dev/driver/run.mjs",
+    "probe:openai": "node dev/probe/openai.mjs",
     "update-pricing": "node scripts/update-pricing.mjs",
     "version": "node version-bump.mjs && node scripts/update-pricing.mjs && git add manifest.json versions.json src/api/pricingData.json src/providers/catalogData.json",
     "readme:assets": "node dev/readme/assemble.mjs"

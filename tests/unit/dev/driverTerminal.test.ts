@@ -179,6 +179,21 @@ describe("a line of typing", () => {
     expect(tty.text()).toContain("  label > ");
     terminal.close();
   });
+
+  it("prints nothing of a credential, not even its length", async () => {
+    const tty = fakeTty();
+    const terminal = createTerminal({ input: tty.input, output: tty.output });
+    const answer = terminal.line("  key > ", { echo: false });
+    await settle();
+    tty.input.write("sk-abc");
+    await settle();
+    tty.input.write(String.fromCharCode(127));
+    await settle();
+    tty.input.write("d\r");
+    expect(await answer).toBe("sk-abd");
+    expect(tty.text()).toBe("  key > \n");
+    terminal.close();
+  });
 });
 
 describe("the status line", () => {

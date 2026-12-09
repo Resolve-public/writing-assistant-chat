@@ -207,8 +207,11 @@ function rawTerminal({ input, output, onAbort, exit }) {
      * Deliberately not readline: readline in raw mode owns stdin between questions too, and that
      * ownership is the thing being removed. What is lost is history and word motion, in a prompt
      * whose answer is three words long.
+     *
+     * `echo: false` is for a credential: nothing is printed as it is typed, not even a mask, so the
+     * screen shows neither the value nor its length. Backspace still edits it.
      */
-    line(prompt) {
+    line(prompt, { echo = true } = {}) {
       output.write(prompt);
       let text = "";
       return ask((settle, fail) => (chunk) => {
@@ -222,13 +225,13 @@ function rawTerminal({ input, output, onAbort, exit }) {
           if (BACKSPACE.includes(char)) {
             if (text.length > 0) {
               text = text.slice(0, -1);
-              output.write("\b \b");
+              if (echo) output.write("\b \b");
             }
             continue;
           }
           if (char >= " ") {
             text += char;
-            output.write(char);
+            if (echo) output.write(char);
           }
         }
       });
