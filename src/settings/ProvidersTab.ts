@@ -9,7 +9,8 @@ import type {
 import { SECRET_IDS } from "../providers/credentials";
 import { normalizeLMStudioBaseUrl } from "../api";
 import { reportIfRejected, voidAsync } from "../asyncCallbacks";
-import { PROVIDER_DESCRIPTORS, PROVIDER_ICONS } from "../providers/descriptors";
+import { assertNever } from "../utils";
+import { PROVIDER_DESCRIPTORS, PROVIDER_ICONS, gatesOnCredential } from "../providers/descriptors";
 import { getCatalogEntries } from "../providers/catalog";
 import {
   getSelectableCompletionModels,
@@ -72,8 +73,16 @@ function cleanCliVersion(version: string): string {
  * window is an object property read.
  */
 function credentialState(plugin: WritingAssistantChat, provider: ProviderOption): CredentialState {
-  if (provider !== "anthropic" && provider !== "openai") return "ok";
-  return plugin.services.credentials.state(provider);
+  switch (provider) {
+    case "anthropic":
+    case "openai":
+      return plugin.services.credentials.state(provider);
+    case "lmstudio":
+    case "claudecode":
+      return "ok";
+    default:
+      return assertNever(provider);
+  }
 }
 
 /**
@@ -247,12 +256,13 @@ function renderProviderCard(
   }
 
   const syncHeader = (): void => {
-    const keyed = descriptor.authType === "api-key";
     toggle.setValue(settings.enabled);
     // Gated on linkage, matching what normalization clamps on. A dangling id leaves
     // the toggle live: the provider is configured, its secret is just missing, and
     // re-linking is the fix rather than re-enabling.
-    toggle.setDisabled(keyed && credentialState(plugin, provider) === "unlinked");
+    toggle.setDisabled(
+      gatesOnCredential(provider) && credentialState(plugin, provider) === "unlinked",
+    );
     card.toggleClass("is-off", !settings.enabled);
 
     const state = buildHeaderState(plugin, provider, detection);
@@ -308,20 +318,29 @@ function renderProviderCard(
   toggle.onChange(requestEnabled);
 
   // ── Body, driven by the descriptor rather than hardcoded per provider ──
-  if (provider === "lmstudio") {
-    renderLmStudioBody(body, plugin, refresh);
-  } else if (descriptor.authType === "api-key") {
-    renderKeyedCloudBody(
-      body,
-      plugin,
-      provider as "anthropic" | "openai",
-      syncHeader,
-      requestEnabled,
-      applyEnabled,
-      refresh,
-    );
-  } else if (detectionPromise) {
-    renderClaudeCodeBody(body, plugin, detectionPromise, refresh, isDisposed);
+  switch (provider) {
+    case "lmstudio":
+      renderLmStudioBody(body, plugin, refresh);
+      break;
+    case "anthropic":
+    case "openai":
+      renderKeyedCloudBody(
+        body,
+        plugin,
+        provider,
+        syncHeader,
+        requestEnabled,
+        applyEnabled,
+        refresh,
+      );
+      break;
+    case "claudecode":
+      if (detectionPromise) {
+        renderClaudeCodeBody(body, plugin, detectionPromise, refresh, isDisposed);
+      }
+      break;
+    default:
+      assertNever(provider);
   }
 
   syncHeader();
@@ -333,54 +352,64 @@ function buildHeaderState(
   provider: ProviderOption,
   detection: ClaudeCodeDetection | "pending" | null,
 ): ProviderHeaderState {
-  const descriptor = PROVIDER_DESCRIPTORS[provider];
   const enabled = plugin.settings.providerSettings[provider].enabled;
   const count = providerModelCount(plugin, provider);
   const models = `${count} model${count === 1 ? "" : "s"}`;
 
-  if (descriptor.authType === "api-key") {
-    // A relocation we refused or could not complete. The provider still works, so
-    // this is quiet and actionable rather than alarming: the Link control below
-    // resolves it permanently in one click.
-    // Short enough to survive the status line's truncation. The why and the what-to-do
-    // live in the key row's description, which has room for them.
-    if (unresolvedMigration(plugin, provider)) {
-      return { dot: "warn", status: "Your key is still stored in this vault" };
+  switch (provider) {
+    case "lmstudio": {
+      const discovered = plugin.settings.lmStudioModelCache.discoveredAt !== null;
+      if (!enabled) return { dot: "warn", status: "Disabled" };
+      if (!discovered || count === 0) return { dot: "warn", status: "No models discovered yet" };
+      return { dot: "ok", status: `Local server · ${models} last seen` };
     }
-
-    const state = credentialState(plugin, provider);
-    if (state === "unlinked") return { dot: "error", status: "Needs API key" };
-    // A linked id whose secret is gone. Distinct from "never configured", which the
-    // secret picker itself renders identically, so only this line can tell them apart.
-    if (state === "missing") {
-      return { dot: "error", status: "Linked key is missing from Obsidian's keychain" };
-    }
-  }
-
-  if (provider === "lmstudio") {
-    const discovered = plugin.settings.lmStudioModelCache.discoveredAt !== null;
-    if (!enabled) return { dot: "warn", status: "Disabled" };
-    if (!discovered || count === 0) return { dot: "warn", status: "No models discovered yet" };
-    return { dot: "ok", status: `Local server · ${models} last seen` };
-  }
-
-  if (provider === "claudecode") {
-    if (detection === "pending" || detection === null) {
-      return { dot: "unknown", status: "Checking for the Claude Code CLI…" };
-    }
-    if (!detection.installed) {
+    case "claudecode": {
+      if (detection === "pending" || detection === null) {
+        return { dot: "unknown", status: "Checking for the Claude Code CLI…" };
+      }
+      if (!detection.installed) {
+        return {
+          dot: "error",
+          status: "Not found · the Claude Code CLI is not installed or not on the system path",
+        };
+      }
+      const version = detection.version ? `v${cleanCliVersion(detection.version)}` : undefined;
+      if (!enabled) return { dot: "warn", status: "Disabled", version };
       return {
-        dot: "error",
-        status: "Not found · the Claude Code CLI is not installed or not on the system path",
+        dot: "ok",
+        status: `Authenticated via your Claude Code login · ${models} available in chat`,
+        version,
       };
     }
-    const version = detection.version ? `v${cleanCliVersion(detection.version)}` : undefined;
-    if (!enabled) return { dot: "warn", status: "Disabled", version };
-    return {
-      dot: "ok",
-      status: `Authenticated via your Claude Code login · ${models} available in chat`,
-      version,
-    };
+    case "anthropic":
+    case "openai":
+      return keyedHeaderState(plugin, provider, enabled, models);
+    default:
+      return assertNever(provider);
+  }
+}
+
+function keyedHeaderState(
+  plugin: WritingAssistantChat,
+  provider: KeyedProvider,
+  enabled: boolean,
+  models: string,
+): ProviderHeaderState {
+  // A relocation we refused or could not complete. The provider still works, so
+  // this is quiet and actionable rather than alarming: the Link control below
+  // resolves it permanently in one click.
+  // Short enough to survive the status line's truncation. The why and the what-to-do
+  // live in the key row's description, which has room for them.
+  if (unresolvedMigration(plugin, provider)) {
+    return { dot: "warn", status: "Your key is still stored in this vault" };
+  }
+
+  const state = credentialState(plugin, provider);
+  if (state === "unlinked") return { dot: "error", status: "Needs API key" };
+  // A linked id whose secret is gone. Distinct from "never configured", which the
+  // secret picker itself renders identically, so only this line can tell them apart.
+  if (state === "missing") {
+    return { dot: "error", status: "Linked key is missing from Obsidian's keychain" };
   }
 
   if (!enabled) return { dot: "warn", status: "Disabled · API key kept" };

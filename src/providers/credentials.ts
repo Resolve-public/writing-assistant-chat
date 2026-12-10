@@ -85,6 +85,15 @@ export const SECRET_IDS: Record<KeyedProvider, string> = {
 };
 
 /**
+ * The ChatGPT account's two secrets (RFC-0019 decision 24): the registration, which
+ * outlives sign-out, and the token set, which does not. Each holds a JSON record.
+ */
+export const CHATGPT_SECRET_IDS = {
+  registration: `${SECRET_ID_PREFIX}-chatgpt-registration`,
+  tokens: `${SECRET_ID_PREFIX}-chatgpt`,
+} as const;
+
+/**
  * The slice of `app.secretStorage` this module uses, named after Obsidian's own
  * methods so `App.secretStorage` satisfies it structurally with no adapter to
  * mis-wire. Deliberately excludes everything present at runtime but absent from the

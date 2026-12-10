@@ -21,7 +21,7 @@ import { prepareApiMessages } from "../finalization/prepareApiMessages";
 import { estimateTokenCount } from "../../shared/tokenEstimation";
 import { insertLastResponse } from "../finalization/insertLastResponse";
 import { buildRegexEditProposals } from "../finalization/regexEditProposals";
-import { estimateCost } from "../../api/pricing";
+import { turnCostUsd } from "../../api/pricing";
 import { resolveVisionSupport } from "../../api/ModelAvailabilityService";
 import type { UsageResult } from "../../api/usageTypes";
 import type { MessageUsage } from "../../shared/types";
@@ -118,7 +118,11 @@ function getErrorMessage(error: unknown): string {
   return "Unknown error";
 }
 
-function buildMessageUsage(modelId: string, usage: UsageResult): MessageUsage {
+function buildMessageUsage(
+  provider: ProviderOption,
+  modelId: string,
+  usage: UsageResult,
+): MessageUsage {
   return {
     inputTokens: usage.inputTokens,
     outputTokens: usage.outputTokens,
@@ -131,9 +135,7 @@ function buildMessageUsage(modelId: string, usage: UsageResult): MessageUsage {
       sessionRebuildReason: usage.sessionRebuildReason,
     }),
     ...(usage.resumeCursor !== undefined && { resumeCursor: usage.resumeCursor }),
-    // Provider-reported cost wins over the price-table estimate because Claude
-    // Code aliases have no price-table entry.
-    estimatedCostUsd: usage.costUsd ?? estimateCost(modelId, usage) ?? undefined,
+    estimatedCostUsd: turnCostUsd(provider, modelId, usage),
   };
 }
 
@@ -473,7 +475,7 @@ export async function generateLlmResponse(options: LlmGenerationOptions): Promis
         : null;
     const messageUsage = input.usage
       ? withoutForcedResumeCursor(
-          buildMessageUsage(activeModel.modelId, input.usage),
+          buildMessageUsage(activeModel.provider, activeModel.modelId, input.usage),
           settlementEvidence.quiescence,
         )
       : undefined;

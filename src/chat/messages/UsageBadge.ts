@@ -4,7 +4,7 @@ import type {
   ProviderOption,
   SessionRebuildReason,
 } from "../../shared/types";
-import { isMeteredProvider } from "../../providers/descriptors";
+import { isMeteredProvider, subscriptionLabel } from "../../providers/descriptors";
 import { PRICING_AS_OF } from "../../api/pricing";
 
 /**
@@ -125,8 +125,9 @@ export function composeUsageTooltip(
     lines.push(`Replay fidelity: ${describeReplayFidelity(replayEvidence)}`);
   }
 
-  if (provider === "claudecode") {
-    lines.push("Subscription (no per-message cost)");
+  const plan = subscriptionLabel(provider);
+  if (plan) {
+    lines.push(`${plan} (no per-message cost)`);
   } else if (
     usage.estimatedCostUsd !== null &&
     usage.estimatedCostUsd !== undefined &&

@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { estimateCost } from "../../../src/api/pricing";
+import { estimateCost, turnCostUsd } from "../../../src/api/pricing";
 import type { UsageResult } from "../../../src/api/usageTypes";
 
 function makeUsage(overrides: Partial<UsageResult> = {}): UsageResult {
@@ -139,5 +139,26 @@ describe("estimateCost", () => {
     // No broad "claude-opus-4" catch-all: a model not in the table is honestly
     // unknown (null), not silently charged a neighbouring tier's price.
     expect(estimateCost("claude-opus-4-9", makeUsage({ inputTokens: 1_000_000 }))).toBeNull();
+  });
+});
+
+describe("turnCostUsd", () => {
+  const priced = "claude-3-haiku-20240307";
+  const usage = makeUsage({ inputTokens: 1_000_000, outputTokens: 1_000_000 });
+
+  test("a per-token provider is priced from the table", () => {
+    expect(turnCostUsd("anthropic", priced, usage)).toBeCloseTo(1.5, 4);
+  });
+
+  test("a subscription provider on a priced model id gets no estimate", () => {
+    expect(turnCostUsd("claudecode", priced, usage)).toBeUndefined();
+  });
+
+  test("a free provider on a priced model id gets no estimate", () => {
+    expect(turnCostUsd("lmstudio", priced, usage)).toBeUndefined();
+  });
+
+  test("a provider-reported cost is kept for any billing model", () => {
+    expect(turnCostUsd("claudecode", priced, { ...usage, costUsd: 0.42 })).toBe(0.42);
   });
 });

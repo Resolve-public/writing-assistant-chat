@@ -57,7 +57,7 @@ import {
 } from "../memory/validation";
 import { DEFAULT_VAULT_OP_POLICY, type Gate, type VaultOpPolicy } from "../vault-ops/gateway";
 import { isReasoningLevel } from "../shared/reasoning";
-import { PROVIDER_DESCRIPTORS } from "../providers/descriptors";
+import { PROVIDER_DESCRIPTORS, gatesOnCredential } from "../providers/descriptors";
 import { hasLinkedCredential } from "../providers/credentials";
 import { getCatalogEntries } from "../providers/catalog";
 import { modelKey, parseModelKey } from "../shared/modelKeys";
@@ -202,11 +202,11 @@ function deriveEnabled(
   disclaimerAccepted: boolean,
 ): boolean {
   const descriptor = PROVIDER_DESCRIPTORS[provider];
-  if (descriptor.authType === "api-key") {
-    // Keyed clouds gate on the credential itself, whose linkage is disclaimer-gated
-    // through the enable toggle in the Providers tab. Nothing linked, never enabled;
-    // otherwise honor the saved flag (or auto-enable a freshly upgraded blob that
-    // already carries one).
+  if (gatesOnCredential(provider)) {
+    // A keyed or signed-in cloud gates on the credential itself, whose linkage is
+    // disclaimer-gated through the enable toggle in the Providers tab. Nothing linked,
+    // never enabled; otherwise honor the saved flag (or auto-enable a freshly upgraded
+    // blob that already carries one).
     if (!hasCredential) return false;
     return typeof saved === "boolean" ? saved : true;
   }

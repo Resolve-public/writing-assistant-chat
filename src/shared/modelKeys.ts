@@ -10,13 +10,30 @@ import type { ProviderOption } from "./types";
  * runtime code can use it.
  */
 
-/** All provider keys in display order (local first, then cloud). */
-export const PROVIDER_OPTIONS: readonly ProviderOption[] = [
-  "lmstudio",
-  "anthropic",
-  "openai",
-  "claudecode",
-];
+/**
+ * Every provider key and its display position (local first, then cloud). A
+ * `Record` so a new `ProviderOption` member is a compile error here, which keeps
+ * the list, the membership guard and every reader of either complete.
+ */
+const PROVIDER_DISPLAY_ORDER: Record<ProviderOption, number> = {
+  lmstudio: 0,
+  anthropic: 1,
+  openai: 2,
+  claudecode: 3,
+};
+
+/** All provider keys in display order. */
+export const PROVIDER_OPTIONS: readonly ProviderOption[] = (
+  Object.keys(PROVIDER_DISPLAY_ORDER) as ProviderOption[]
+).sort((a, b) => PROVIDER_DISPLAY_ORDER[a] - PROVIDER_DISPLAY_ORDER[b]);
+
+/** Whether a value read from disk names a known provider. */
+export function isProviderOption(value: unknown): value is ProviderOption {
+  return (
+    typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(PROVIDER_DISPLAY_ORDER, value)
+  );
+}
 
 export function modelKey(provider: ProviderOption, modelId: string): string {
   return `${provider}:${modelId}`;
@@ -33,8 +50,8 @@ export function parseModelKey(
   const separator = key.indexOf(":");
   if (separator <= 0) return null;
   const provider = key.slice(0, separator);
-  if (!(PROVIDER_OPTIONS as readonly string[]).includes(provider)) return null;
+  if (!isProviderOption(provider)) return null;
   const modelId = key.slice(separator + 1);
   if (!modelId) return null;
-  return { provider: provider as ProviderOption, modelId };
+  return { provider, modelId };
 }

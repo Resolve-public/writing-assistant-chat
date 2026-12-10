@@ -1,3 +1,5 @@
+import type { ProviderOption } from "../shared/types";
+import { isMeteredProvider } from "../providers/descriptors";
 import type { UsageResult } from "./usageTypes";
 import pricingData from "./pricingData.json";
 
@@ -117,4 +119,21 @@ export function estimateCost(modelId: string, usage: UsageResult): number | null
   }
 
   return cost;
+}
+
+/**
+ * The cost stored on a turn's usage. A provider-reported figure wins (Claude Code
+ * reports one; it is kept but never shown as a charge). Otherwise the price table
+ * is consulted only for a provider billed per token: a subscription plan or a
+ * local server can share model ids with priced API models, and an estimate there
+ * would read as a charge the user never pays.
+ */
+export function turnCostUsd(
+  provider: ProviderOption,
+  modelId: string,
+  usage: UsageResult,
+): number | undefined {
+  if (usage.costUsd !== undefined) return usage.costUsd;
+  if (!isMeteredProvider(provider)) return undefined;
+  return estimateCost(modelId, usage) ?? undefined;
 }

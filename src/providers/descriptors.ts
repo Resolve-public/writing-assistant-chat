@@ -1,11 +1,12 @@
 import type { ProviderOption } from "../shared/types";
+import { assertNever } from "../utils";
 import type { ProviderDescriptor } from "./types";
 
 const lmstudio: ProviderDescriptor = {
   id: "lmstudio",
   label: "LM Studio",
   kind: "local",
-  billingModel: "free",
+  billing: { model: "free" },
   authType: "none",
   defaultContextStrategy: "always",
   supportedParams: {
@@ -38,7 +39,7 @@ const anthropic: ProviderDescriptor = {
   id: "anthropic",
   label: "Anthropic",
   kind: "cloud",
-  billingModel: "per-token",
+  billing: { model: "per-token" },
   authType: "api-key",
   defaultContextStrategy: "on-change",
   supportedParams: {
@@ -69,7 +70,7 @@ const openai: ProviderDescriptor = {
   id: "openai",
   label: "OpenAI",
   kind: "cloud",
-  billingModel: "per-token",
+  billing: { model: "per-token" },
   authType: "api-key",
   defaultContextStrategy: "on-change",
   supportedParams: {
@@ -99,7 +100,9 @@ const claudecode: ProviderDescriptor = {
   id: "claudecode",
   label: "Claude Code",
   kind: "cloud",
-  billingModel: "per-token",
+  // Billed by the user's Claude subscription. The SDK still reports a
+  // `total_cost_usd`, which is stored but never shown as a per-message charge.
+  billing: { model: "subscription", label: "Subscription" },
   authType: "none",
   defaultContextStrategy: "on-change",
   // Claude Code takes no sampling parameters, it runs its own agent harness.
@@ -139,15 +142,59 @@ export const PROVIDER_DESCRIPTORS: Record<ProviderOption, ProviderDescriptor> = 
 };
 
 /**
- * Whether the provider bills per token (Anthropic, OpenAI, Claude Code) versus a
- * free/local model (LM Studio). Lives here so cost-facing surfaces (the message
- * usage badge, the composer capacity ring) share one billing fact. Note Claude
- * Code is metered here yet billed by subscription, so cost-display callers still
- * special-case it: it reports a `total_cost_usd` they deliberately don't surface
- * as a per-message charge.
+ * Whether the provider bills per token (Anthropic, OpenAI) versus a free local
+ * model or a flat subscription. Lives here so cost-facing surfaces (the message
+ * usage badge, the composer capacity ring, the price-table estimate) share one
+ * billing fact.
  */
 export function isMeteredProvider(provider: ProviderOption | undefined): boolean {
-  return provider !== undefined && PROVIDER_DESCRIPTORS[provider].billingModel === "per-token";
+  if (provider === undefined) return false;
+  const billing = PROVIDER_DESCRIPTORS[provider].billing;
+  switch (billing.model) {
+    case "per-token":
+      return true;
+    case "free":
+    case "subscription":
+      return false;
+    default:
+      return assertNever(billing);
+  }
+}
+
+/**
+ * The label cost surfaces show in place of a price for a subscription provider
+ * ("Subscription", "ChatGPT plan"), or null for any provider that is not one.
+ */
+export function subscriptionLabel(provider: ProviderOption | undefined): string | null {
+  if (provider === undefined) return null;
+  const billing = PROVIDER_DESCRIPTORS[provider].billing;
+  switch (billing.model) {
+    case "subscription":
+      return billing.label;
+    case "free":
+    case "per-token":
+      return null;
+    default:
+      return assertNever(billing);
+  }
+}
+
+/**
+ * Whether enablement gates on a held credential: a linked key, or a signed-in
+ * account. A provider with nothing to hold gates on its kind instead (see
+ * `deriveEnabled` in settingsMigration.ts).
+ */
+export function gatesOnCredential(provider: ProviderOption): boolean {
+  const authType = PROVIDER_DESCRIPTORS[provider].authType;
+  switch (authType) {
+    case "api-key":
+    case "oauth":
+      return true;
+    case "none":
+      return false;
+    default:
+      return assertNever(authType);
+  }
 }
 
 /**

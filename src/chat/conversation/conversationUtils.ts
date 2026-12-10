@@ -15,7 +15,6 @@ import type {
   LegacyAssistantRevision,
   MessageVersion,
   MessageUsage,
-  ProviderOption,
   RagSourceRef,
 } from "../../shared/types";
 import type { AppliedEditRecord, EditProposal } from "../../editing/editTypes";
@@ -23,6 +22,7 @@ import type { ToolCall } from "../../tools/types";
 import { normalizeCompletedAskGuidance } from "../../tools/ask/result";
 import { ASK_USER_TOOL_NAME } from "../../tools/ask/definition";
 import { generateId } from "../../utils";
+import { isProviderOption } from "../../shared/modelKeys";
 import {
   syncAssistantCompatibilityProjection,
 } from "./assistantRevisions";
@@ -415,7 +415,7 @@ function normalizeLegacyTopMetadata(
     LegacyAssistantRevision,
     "revisionId" | "kind" | "content"
   > = {};
-  if (isProvider(value.provider)) metadata.provider = value.provider;
+  if (isProviderOption(value.provider)) metadata.provider = value.provider;
   if (isNonEmptyString(value.modelId)) metadata.modelId = value.modelId;
   const usage = normalizeUsage(value.usage);
   if (usage) metadata.usage = usage;
@@ -565,15 +565,6 @@ function legacyVersionRevisionId(
 
 function legacySnapshotRevisionId(messageId: string): string {
   return `${messageId}:legacy-snapshot`;
-}
-
-function isProvider(value: unknown): value is ProviderOption {
-  return (
-    value === "lmstudio" ||
-    value === "openai" ||
-    value === "anthropic" ||
-    value === "claudecode"
-  );
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

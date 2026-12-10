@@ -3,7 +3,7 @@ import type { ChatTurn, DocumentContext } from "../shared/chatRequest";
 import { estimateTokenCount, anchoredContextEstimate, formatTokens } from "../shared/tokenEstimation";
 import { sumConversationUsage } from "./usageSummary";
 import type { UsageTotals } from "./usageSummary";
-import { isMeteredProvider } from "../providers/descriptors";
+import { isMeteredProvider, subscriptionLabel } from "../providers/descriptors";
 import { CONTEXT_WARNING_THRESHOLD, CONTEXT_DANGER_THRESHOLD } from "../constants";
 import { toRequestHistoryTurns } from "./finalization/prepareApiMessages";
 
@@ -18,8 +18,8 @@ function formatRingCost(usd: number): string {
 /**
  * The ring tooltip's usage line, a running conversation total. Cost leads only
  * for a metered provider that reported a real price (Anthropic, OpenAI, what
- * those users watch); Claude Code bills by subscription so it reads
- * "Subscription", and free local models (LM Studio) fall back to a bare token
+ * those users watch); a subscription provider reads its label ("Subscription"
+ * for Claude Code, "ChatGPT plan"), and free local models (LM Studio) fall back to a bare token
  * figure. Mirrors the message usage badge's headline. Returns null when the
  * conversation carries no usage yet. Pure, unit-tested.
  */
@@ -34,8 +34,9 @@ export function formatRingUsageLine(
     totalTokens >= 1_000 ? `${(totalTokens / 1_000).toFixed(1)}k tokens` : `${totalTokens} tokens`;
 
   const parts: string[] = [];
-  if (provider === "claudecode") {
-    parts.push("Subscription");
+  const plan = subscriptionLabel(provider);
+  if (plan) {
+    parts.push(plan);
   } else if (isMeteredProvider(provider) && totals.totalCost > 0) {
     parts.push(formatRingCost(totals.totalCost));
   }

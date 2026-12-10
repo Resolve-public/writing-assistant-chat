@@ -5,8 +5,22 @@ import type {
 } from "../shared/types";
 
 export type ProviderKind = "local" | "cloud";
-export type BillingModel = "free" | "per-token";
-export type AuthType = "none" | "api-key";
+/**
+ * How a provider charges for a turn. `subscription` covers a flat plan the user
+ * already pays for (a Claude subscription through Claude Code, a ChatGPT plan):
+ * no per-message cost exists, so surfaces show the label instead of a price.
+ */
+export type Billing =
+  | { model: "free" }
+  | { model: "per-token" }
+  | { model: "subscription"; label: string };
+export type BillingModel = Billing["model"];
+/**
+ * `api-key`: a key the user links in Obsidian's keychain. `oauth`: an account the
+ * user signs in to, whose tokens the plugin holds. `none`: nothing to hold (a
+ * local server, or a harness that brings its own login).
+ */
+export type AuthType = "none" | "api-key" | "oauth";
 export type ContextStrategy = "always" | "on-change";
 
 export interface SamplingParamSupport {
@@ -23,7 +37,7 @@ export interface ProviderDescriptor {
   id: ProviderOption;
   label: string;
   kind: ProviderKind;
-  billingModel: BillingModel;
+  billing: Billing;
   authType: AuthType;
   defaultContextStrategy: ContextStrategy;
   supportedParams: SamplingParamSupport;

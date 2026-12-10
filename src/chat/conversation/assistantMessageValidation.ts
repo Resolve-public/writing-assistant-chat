@@ -10,7 +10,6 @@ import type {
   Memory,
   MemoryActionPayload,
   MessageUsage,
-  ProviderOption,
   RagSourceRef,
   ToolActionCorrelationEvidence,
   ToolActionEffectRecord,
@@ -25,6 +24,7 @@ import type { VaultOperation } from "../../vault-ops/types";
 import { appendActionEvent } from "./actionLedger";
 import { validateAssistantTurn } from "../turns/assistantTurnValidation";
 import { lowerEvidenceFromCapture } from "../../shared/captureEvidence";
+import { PROVIDER_OPTIONS } from "../../shared/modelKeys";
 
 export const ASSISTANT_MESSAGE_MAX_REVISIONS = 128;
 export const ASSISTANT_MESSAGE_MAX_LEDGER_ENTRIES = 1_024;
@@ -38,12 +38,6 @@ const MAX_PATH_CHARS = 4_096;
 const MAX_CONTENT_CHARS = 1_000_000;
 const MAX_OPTIONS = 64;
 const MAX_JSON_DEPTH = 32;
-const PROVIDERS: readonly ProviderOption[] = [
-  "lmstudio",
-  "openai",
-  "anthropic",
-  "claudecode",
-];
 
 export type AssistantMessageInvalidReasonCode =
   | "state_invalid"
@@ -234,7 +228,7 @@ function validateTurnRevision(
   }
   if (
     !isTimestamp(value.createdAt) ||
-    !isOneOf(value.provider, PROVIDERS) ||
+    !isOneOf(value.provider, PROVIDER_OPTIONS) ||
     !isBoundedNonEmptyString(value.modelId, MAX_ID_CHARS)
   ) {
     return invalid("revision_attribution_invalid", path);
@@ -364,7 +358,7 @@ function validateRevisionMetadata(
   if (
     !requiredAttribution &&
     value.provider !== undefined &&
-    !isOneOf(value.provider, PROVIDERS)
+    !isOneOf(value.provider, PROVIDER_OPTIONS)
   ) {
     return reason("revision_metadata_invalid", `${path}.provider`);
   }
