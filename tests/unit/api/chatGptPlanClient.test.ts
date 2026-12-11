@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
-// The transport replays recorded Responses streams, as in openAIResponsesClient.test.ts.
+// The transport replays recorded Responses streams, as in openAIResponsesClient.test.ts. The
+// plan profile sends through Node (`streamNode`): its admitted replies carry no CORS header.
 vi.mock("../../../src/api/streamingTransport", () => ({
   streamFetch: vi.fn(),
+  streamNode: vi.fn(),
 }));
 vi.mock("../../../src/api/httpTransport", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/api/httpTransport")>()),
@@ -15,7 +17,7 @@ import {
   OpenAIResponsesClient,
   chatGptPlanResponsesProfile,
 } from "../../../src/api/OpenAIResponsesClient";
-import { streamFetch } from "../../../src/api/streamingTransport";
+import { streamFetch, streamNode } from "../../../src/api/streamingTransport";
 import { requestJson } from "../../../src/api/httpTransport";
 import { detachedAttemptContext } from "../../../src/api/assistantStreamRuntime";
 import { apiHttpErrorFromBody } from "../../../src/api/apiHttpError";
@@ -28,7 +30,8 @@ import type { AssistantStreamRun } from "../../../src/api/assistantStreamRun";
 import type { ChatRequest } from "../../../src/shared/chatRequest";
 import type { ProviderSettingsMap, SamplingParams } from "../../../src/shared/types";
 
-const mockStreamFetch = vi.mocked(streamFetch);
+const mockTransport = vi.mocked(streamNode);
+const rendererFetch = vi.mocked(streamFetch);
 type Fixture = Array<Record<string, unknown>>;
 
 function replay(fixture: Fixture): typeof streamFetch {
@@ -111,14 +114,14 @@ async function drain(run: AssistantStreamRun) {
 }
 
 const sentBody = (call = 0) =>
-  JSON.parse(mockStreamFetch.mock.calls[call][1] as string) as Record<string, unknown>;
-const sentHeaders = (call = 0) => mockStreamFetch.mock.calls[call][3] as Record<string, string>;
+  JSON.parse(mockTransport.mock.calls[call][1] as string) as Record<string, unknown>;
+const sentHeaders = (call = 0) => mockTransport.mock.calls[call][3] as Record<string, string>;
 
 describe("the ChatGPT plan profile (C9)", () => {
-  beforeEach(() => mockStreamFetch.mockReset());
+  beforeEach(() => mockTransport.mockReset());
 
   test("authorizes with the account's bearer and sends no sampling or output cap", async () => {
-    mockStreamFetch.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
+    mockTransport.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
     const { value } = session();
     const client = new OpenAIResponsesClient(chatGptPlanResponsesProfile(value));
     await drain(
@@ -130,7 +133,8 @@ describe("the ChatGPT plan profile (C9)", () => {
       ),
     );
 
-    expect(mockStreamFetch.mock.calls[0][0]).toBe("https://api.openai.com/v1/responses");
+    expect(mockTransport.mock.calls[0][0]).toBe("https://api.openai.com/v1/responses");
+    expect(rendererFetch).not.toHaveBeenCalled();
     expect(sentHeaders().Authorization).toBe("Bearer plan-access-1");
     const body = sentBody();
     expect(body).toMatchObject({
@@ -146,7 +150,7 @@ describe("the ChatGPT plan profile (C9)", () => {
   });
 
   test("asks for a bearer per request, so a refreshed token is used", async () => {
-    mockStreamFetch.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
+    mockTransport.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
     const { value } = session();
     const client = new OpenAIResponsesClient(chatGptPlanResponsesProfile(value));
     await drain(client.stream(request(), "gpt-6.1-terra", params(), detachedAttemptContext("a")));
@@ -156,7 +160,7 @@ describe("the ChatGPT plan profile (C9)", () => {
   });
 
   test("tags its replay capsule chatgpt, so it replays only to this provider", async () => {
-    mockStreamFetch.mockImplementation(replay(reasoningThenCall as Fixture));
+    mockTransport.mockImplementation(replay(reasoningThenCall as Fixture));
     const client = new OpenAIResponsesClient(chatGptPlanResponsesProfile(session().value));
     const run = client.stream(request(), "gpt-6.1-terra", params(), detachedAttemptContext("a"));
     await drain(run);
@@ -170,11 +174,11 @@ describe("the ChatGPT plan profile (C9)", () => {
     const client = new OpenAIResponsesClient(chatGptPlanResponsesProfile(value));
     const run = client.stream(request(), "gpt-6.1-terra", params(), detachedAttemptContext("a"));
     await expect(drain(run)).rejects.toThrow("Not signed in to ChatGPT.");
-    expect(mockStreamFetch).not.toHaveBeenCalled();
+    expect(mockTransport).not.toHaveBeenCalled();
   });
 
   test("a refused token (P13) marks access removed and says to sign in again", async () => {
-    mockStreamFetch.mockImplementation(
+    mockTransport.mockImplementation(
       refuse(401, { error: { message: "Token revoked", code: "token_revoked" } }),
     );
     const { value, calls } = session();
@@ -190,7 +194,7 @@ describe("the ChatGPT plan profile (C9)", () => {
   });
 
   test("a usage limit links to usage, removes nothing, and is not retried (N6)", async () => {
-    mockStreamFetch.mockImplementation(
+    mockTransport.mockImplementation(
       refuse(429, {
         error: { message: "Limit", code: "subscription_sharing_usage_limit_exceeded" },
       }),
@@ -216,6 +220,8 @@ describe("the ChatGPT plan profile (C9)", () => {
     });
     const client = new OpenAIResponsesClient(chatGptPlanResponsesProfile(session().value));
     expect(await client.listModels()).toEqual([{ id: "gpt-6.1-terra", name: "GPT-6.1 Terra" }]);
+    // The fourth argument bypasses CORS: the model list goes through Node too.
+    expect(vi.mocked(requestJson).mock.calls[0][3]).toBe(true);
     expect(vi.mocked(requestJson).mock.calls[0][6]).toEqual({
       Authorization: "Bearer plan-access-1",
     });
@@ -223,10 +229,10 @@ describe("the ChatGPT plan profile (C9)", () => {
 });
 
 describe("the ChatGPT plan provider in the tool loop", () => {
-  beforeEach(() => mockStreamFetch.mockReset());
+  beforeEach(() => mockTransport.mockReset());
 
   test("two rounds through createChatClient: a bearer each round, round one replayed", async () => {
-    mockStreamFetch
+    mockTransport
       .mockImplementationOnce(replay(reasoningThenCall as Fixture))
       .mockImplementationOnce(replay(twoReasoningThenAnswer as Fixture));
     const { value, calls } = session();
@@ -250,7 +256,7 @@ describe("the ChatGPT plan provider in the tool loop", () => {
       true,
     );
 
-    expect(mockStreamFetch).toHaveBeenCalledTimes(2);
+    expect(mockTransport).toHaveBeenCalledTimes(2);
     expect(calls.bearer).toBe(2);
     expect(sentBody(0)).not.toHaveProperty("max_output_tokens");
     expect(sentBody(1)).not.toHaveProperty("max_output_tokens");

@@ -1,6 +1,6 @@
 /* ── Index status block ───────────────────────────────────────────────────
  * Shared layout for RAG index and Knowledge Graph build status.
- * Structure: status header row (text + buttons) → progress bar.
+ * Structure: status header row (text + buttons) -> progress bar.
  * ─────────────────────────────────────────────────────────────────────── */
 
 .lmsa-index-status {

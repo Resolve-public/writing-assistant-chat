@@ -111,9 +111,9 @@ export const TURN_METADATA_SURFACES = {
                 </div>
               </div>
               <div class="lmsa-chat-window-graph-relations">
-                <div class="lmsa-chat-window-graph-relation">Alice → investigates → Guild dispute</div>
-                <div class="lmsa-chat-window-graph-relation">Guild dispute → occurs at → Harbor Town</div>
-                <div class="lmsa-chat-window-graph-relation">Harbor ledger → reveals → Smuggling route</div>
+                <div class="lmsa-chat-window-graph-relation">Alice -> investigates -> Guild dispute</div>
+                <div class="lmsa-chat-window-graph-relation">Guild dispute -> occurs at -> Harbor Town</div>
+                <div class="lmsa-chat-window-graph-relation">Harbor ledger -> reveals -> Smuggling route</div>
               </div>
             </details>
           </details>`,

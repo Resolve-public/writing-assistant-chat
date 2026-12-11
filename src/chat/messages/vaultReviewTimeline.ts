@@ -138,7 +138,7 @@ export function resolveVaultReviewMounts(
 export class VaultReviewTimelineView {
   private appliedRecord: AppliedVaultOpRecord | null;
   private isProcessing = false;
-  /** opId → synthetic step element, for ops with no matching live step. */
+  /** opId -> synthetic step element, for ops with no matching live step. */
   private readonly syntheticSteps = new Map<string, HTMLElement>();
   private fallbackListEl: HTMLElement | null = null;
   private footerEl: HTMLElement | null = null;
@@ -293,7 +293,7 @@ export class VaultReviewTimelineView {
    * present-tense {@link pendingToolLabel} ("Write file") until the op is applied, then
    * flip to past tense.
    *
-   * Detail: the target path a reviewer needs ("Create folder" → *which* folder). The
+   * Detail: the target path a reviewer needs ("Create folder" -> *which* folder). The
    * Claude Code path records the real detail only once the tool returns, i.e. after
    * approval, so a pending step still shows the streaming "…" placeholder. Fill it from
    * the op so the path is visible at decision time. The plugin loop already sets the
@@ -425,7 +425,7 @@ export class VaultReviewTimelineView {
 
   /**
    * Mount the affected-file list under a `replace_in_vault` step (F2). A vault-wide
-   * replace is the broadest-blast-radius op, yet the step shows only `"X" → "Y"` and an
+   * replace is the broadest-blast-radius op, yet the step shows only `"X" -> "Y"` and an
    * "N notes" count. This adds the one fact that hides: *which* notes change, as a
    * collapsed disclosure of internal links + per-file match count (per-file diffs are
    * waived as clutter, matching how editors surface a bulk replace). Built once and kept.

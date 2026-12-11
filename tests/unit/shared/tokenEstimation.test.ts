@@ -106,7 +106,7 @@ describe("estimateTokenCount", () => {
   });
 
   test("rounds up to nearest integer", () => {
-    // 5 chars / 4 = 1.25 → should be 2
+    // 5 chars / 4 = 1.25 -> should be 2
     const request = makeRequest({ systemPrompt: "Hello" });
     expect(result(request)).toBe(2);
 

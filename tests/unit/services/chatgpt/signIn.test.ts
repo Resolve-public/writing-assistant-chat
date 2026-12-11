@@ -49,7 +49,7 @@ describe("ChatGPT sign-in, a new registration (P1 to P3)", () => {
       iss: ISSUER,
       client_id: ISSUED_CLIENT_ID,
     });
-    expect(await outcome).toEqual({ ok: true, state: "ready" });
+    expect(await outcome).toMatchObject({ ok: true, state: "ready" });
 
     const exchange = h.posts.find((post) => post.url === TOKEN);
     expect(exchange?.fields).toMatchObject({
@@ -134,7 +134,7 @@ describe("ChatGPT sign-in, reauthorization (P2, P12; SIWC 2661)", () => {
     expect(url.searchParams.has("agent_name_hint")).toBe(false);
 
     h.deliver({ code: "code-2", state: url.searchParams.get("state") ?? "", iss: ISSUER });
-    expect(await outcome).toEqual({ ok: true, state: "ready" });
+    expect(await outcome).toMatchObject({ ok: true, state: "ready" });
     expect(h.posts[0].fields.client_id).toBe(ISSUED_CLIENT_ID);
   });
 
@@ -179,7 +179,7 @@ describe("ChatGPT sign-in, reauthorization (P2, P12; SIWC 2661)", () => {
     expect(url.searchParams.get("id_token_hint")).toBe(held);
     expect(url.searchParams.get("prompt")).toBe("consent");
     h.deliver({ code: "code-3", state: url.searchParams.get("state") ?? "", iss: ISSUER });
-    expect(await outcome).toEqual({ ok: true, state: "ready" });
+    expect(await outcome).toMatchObject({ ok: true, state: "ready" });
   });
 });
 

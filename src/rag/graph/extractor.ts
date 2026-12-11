@@ -386,9 +386,9 @@ export function matchGlob(pattern: string, path: string): boolean {
 /**
  * Returns the top-level folder name for a vault path.
  * Files at the vault root (no slash) return "(root)".
- *   "Characters/Alice.md"      → "Characters"
- *   "Lore/Places/Rivendell.md" → "Lore"
- *   "Opening.md"               → "(root)"
+ *   "Characters/Alice.md"      -> "Characters"
+ *   "Lore/Places/Rivendell.md" -> "Lore"
+ *   "Opening.md"               -> "(root)"
  */
 export function getTopLevelFolder(filePath: string): string {
   const slash = filePath.indexOf("/");

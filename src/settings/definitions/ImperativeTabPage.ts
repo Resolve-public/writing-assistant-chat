@@ -19,6 +19,7 @@ export type TabPageRenderer = (
  */
 export class ImperativeTabPage extends SettingPage {
   private cleanup: (() => void) | null = null;
+  private shown = false;
 
   constructor(
     title: string,
@@ -34,16 +35,28 @@ export class ImperativeTabPage extends SettingPage {
   }
 
   display(): void {
+    this.shown = true;
     this.runCleanup();
     this.containerEl.empty();
     const panel = this.containerEl.createDiv({ cls: "lmsa-settings-panel lmsa-ui-panel" });
     const content = panel.createDiv({ cls: "lmsa-settings-content" });
-    const cleanup = this.renderContent(content, () => this.display());
+    const cleanup = this.renderContent(content, () => this.refresh());
     this.cleanup = typeof cleanup === "function" ? cleanup : null;
   }
 
   hide(): void {
+    this.shown = false;
     this.runCleanup();
+  }
+
+  /**
+   * Redraws while the page is showing, and does nothing once it is hidden. A render may call
+   * this long after a later render replaced it (a sign-in that waited on the browser redraws
+   * when it ends), so the question is whether the page is showing, not whether the caller's
+   * own render is still the current one.
+   */
+  private refresh(): void {
+    if (this.shown) this.display();
   }
 
   private runCleanup(): void {

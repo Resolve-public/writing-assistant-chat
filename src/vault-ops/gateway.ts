@@ -160,7 +160,7 @@ function trimSlashes(value: string): string {
  * The path-boundary refusal in {@link ../chat/actions/liveVaultReview} is the real
  * safety net; `maxAutoOps` only governs the implicit per-class `auto` policy. Under
  * `"ask"` (the default) the per-class policy fires as configured, with the usual
- * tightening-only downgrades: out-of-scope auto→ask, over-budget auto→ask,
+ * tightening-only downgrades: out-of-scope auto->ask, over-budget auto->ask,
  * "deny" short-circuits.
  */
 export function resolveGate(

@@ -145,7 +145,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 /**
  * Drain the microtask queue several turns. Used under fake timers where
  * `flush()`'s real `setTimeout(0)` never fires, releasing a deferred embed
- * advances an `indexFile` chain (read → embed → store → dirty re-run) purely
+ * advances an `indexFile` chain (read -> embed -> store -> dirty re-run) purely
  * through microtasks.
  */
 const flushMicrotasks = async (turns = 8) => {

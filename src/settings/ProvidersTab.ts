@@ -1,4 +1,4 @@
-import { SecretComponent, setIcon } from "obsidian";
+import { Notice, SecretComponent, setIcon } from "obsidian";
 import type WritingAssistantChat from "../main";
 import type { CustomModelEntry, ModelRole, ProviderOption } from "../shared/types";
 import type {
@@ -21,6 +21,14 @@ import {
 import { PROVIDER_OPTIONS } from "../shared/modelKeys";
 import { CLAUDE_CODE_SETUP_URL } from "../services/ClaudeCodeService";
 import type { ClaudeCodeDetection } from "../services/ClaudeCodeService";
+import { CHATGPT_USAGE_URL } from "../api/chatGptPlanErrors";
+import {
+  CHATGPT_ACTION_LABELS,
+  UNCONFIRMED_SIGN_OUT,
+  chatGptAccountRow,
+  chatGptHeader,
+} from "./chatGptCard";
+import type { ChatGptCardAction } from "./chatGptCard";
 import { ApiKeysDisclaimerModal } from "./modals";
 import { Button, createSettingsSection, Dropdown, SettingItem, TextInput, Toggle } from "./ui";
 
@@ -191,7 +199,8 @@ export function renderProvidersTab(
   // Prose, so it stays in the body: the footer is a right-aligned row for buttons.
   const footnote = section.bodyEl.createEl("p", { cls: "lmsa-provider-footnote" });
   footnote.setText(
-    "Cloud model catalogs ship with the plugin and refresh with each release. Local models are discovered live from LM Studio.",
+    "Cloud model catalogs ship with the plugin and update with each release. ChatGPT and " +
+      "LM Studio models are discovered from the source.",
   );
 
   return () => {
@@ -343,6 +352,7 @@ function renderProviderCard(
       }
       break;
     case "chatgpt":
+      renderChatGptBody(body, plugin, applyEnabled, refresh);
       break;
     default:
       assertNever(provider);
@@ -390,34 +400,9 @@ function buildHeaderState(
     case "openai":
       return keyedHeaderState(plugin, provider, enabled, models);
     case "chatgpt":
-      return chatGptHeaderState(plugin, enabled, models);
+      return chatGptHeader(plugin.services.chatGptAccount.state(), enabled, models);
     default:
       return assertNever(provider);
-  }
-}
-
-function chatGptHeaderState(
-  plugin: WritingAssistantChat,
-  enabled: boolean,
-  models: string,
-): ProviderHeaderState {
-  const state = plugin.services.chatGptAccount.state();
-  switch (state) {
-    case "signed-out":
-      return { dot: "error", status: "Not signed in" };
-    case "signing-in":
-      return { dot: "unknown", status: "Finish signing in in your browser" };
-    case "missing":
-      return { dot: "error", status: "Not signed in on this device" };
-    case "access-removed":
-      return { dot: "error", status: "Access was removed · sign in again" };
-    case "plan-not-granted":
-      return { dot: "warn", status: "Signed in · plan usage not allowed" };
-    case "ready":
-      if (!enabled) return { dot: "warn", status: "Disabled · still signed in" };
-      return { dot: "ok", status: `Signed in · ${models} available in chat` };
-    default:
-      return assertNever(state);
   }
 }
 
@@ -610,6 +595,123 @@ function renderLmStudioBody(
 }
 
 // ---------------------------------------------------------------------------
+// ChatGPT: the signed-in account + the plan's discovered models
+// ---------------------------------------------------------------------------
+
+function renderChatGptBody(
+  body: HTMLElement,
+  plugin: WritingAssistantChat,
+  applyEnabled: (value: boolean) => Promise<void>,
+  refresh: () => void,
+): void {
+  const account = plugin.services.chatGptAccount;
+  const view = chatGptAccountRow(account.state(), account.account());
+  // Not gated on this render being current: the first redraw below replaces it, and the
+  // sign-in still has to redraw when it ends. The page redraws only while it is showing.
+  const rerender = refresh;
+
+  /**
+   * Signing in is what turns the provider on, so it passes the privacy disclaimer first, as
+   * linking a key does: nothing reaches OpenAI until the user has seen it.
+   */
+  const signIn = async (consent: boolean): Promise<void> => {
+    const pending = account.signIn({ consent });
+    rerender();
+    const outcome = await pending;
+    if (outcome.ok) {
+      // Without plan usage every request would be refused, so only a ready account turns on.
+      if (outcome.state === "ready") {
+        await applyEnabled(true);
+        if (!outcome.models.ok) new Notice(outcome.models.message);
+      }
+    } else if (outcome.reason !== "cancelled") {
+      new Notice(outcome.message);
+    }
+    rerender();
+  };
+  const startSignIn = (consent: boolean): void => {
+    const run = () => reportIfRejected(signIn(consent), "The ChatGPT sign-in failed.");
+    if (plugin.settings.apiKeysDisclaimerAccepted) run();
+    else new ApiKeysDisclaimerModal(plugin.app, plugin, run).open();
+  };
+  const signOut = async (): Promise<void> => {
+    const outcome = await account.signOut();
+    await applyEnabled(false);
+    if (!outcome.confirmed) new Notice(UNCONFIRMED_SIGN_OUT);
+    rerender();
+  };
+  const handlers: Record<ChatGptCardAction, () => void> = {
+    continue: () => startSignIn(false),
+    "allow-plan": () => startSignIn(true),
+    cancel: () => account.cancelSignIn(),
+    "sign-out": () => reportIfRejected(signOut(), "The ChatGPT sign-out failed."),
+  };
+
+  const accountItem = new SettingItem(body).setName("ChatGPT account").setDesc(view.description);
+  if (view.showsUsage) {
+    accountItem.descEl.createEl("a", {
+      cls: "lmsa-provider-setup-link",
+      text: "Manage usage",
+      href: CHATGPT_USAGE_URL,
+    });
+  }
+  view.actions.forEach((action, index) => {
+    accountItem.addButton((button) => {
+      button.setButtonText(CHATGPT_ACTION_LABELS[action]).onClick(handlers[action]);
+      if (index === 0 && action !== "cancel" && action !== "sign-out") button.setCta();
+    });
+  });
+
+  renderChatGptModels(body, plugin, view.canRefreshModels, rerender);
+}
+
+function renderChatGptModels(
+  body: HTMLElement,
+  plugin: WritingAssistantChat,
+  canRefresh: boolean,
+  rerender: () => void,
+): void {
+  const cache = plugin.settings.chatGptModelCache;
+  const section = body.createDiv({ cls: "lmsa-provider-models" });
+  const headerRow = section.createDiv({ cls: "lmsa-provider-models-header" });
+  headerRow.createSpan({ cls: "lmsa-provider-models-title", text: "Models" });
+  headerRow.createSpan({
+    cls: "lmsa-provider-models-meta",
+    text: cache.discoveredAt === null ? "" : "Your plan's models, last seen",
+  });
+
+  if (canRefresh) {
+    new Button(headerRow).setButtonText("Refresh").onClick(async () => {
+      const outcome = await plugin.services.chatGptAccount.refreshModels();
+      if (!outcome.ok) new Notice(outcome.message);
+      rerender();
+    });
+  }
+
+  if (cache.completion.length === 0) {
+    section.createEl("p", {
+      cls: "lmsa-provider-models-empty",
+      text: canRefresh
+        ? "No models listed yet. Refresh to list your plan's models."
+        : "Sign in to list the models your plan offers.",
+    });
+    return;
+  }
+
+  const list = section.createDiv({ cls: "lmsa-item-list" });
+  for (const model of cache.completion) {
+    const rowEl = list.createDiv({ cls: "lmsa-item-row lmsa-provider-model-row" });
+    const info = rowEl.createDiv({ cls: "lmsa-item-info" });
+    info.createDiv({ cls: "lmsa-provider-model-name", text: model.name });
+    info.createDiv({ cls: "lmsa-provider-model-id", text: model.modelId });
+
+    const badges = rowEl.createDiv({ cls: "lmsa-provider-model-badges" });
+    const context = formatContextSize(model.contextWindowSize);
+    if (context) badges.createSpan({ cls: "lmsa-provider-context-chip", text: context });
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Claude Code: CLI detection + curated aliases
 // ---------------------------------------------------------------------------
 
@@ -623,9 +725,9 @@ function renderClaudeCodeBody(
   const detectionItem = new SettingItem(body)
     .setName("Claude Code CLI")
     .setDesc(
-      "Uses your existing Claude Code login; no API key is stored. Sessions mirror " +
-        "conversation and tool-read vault content into ~/.claude under Claude Code's " +
-        "own retention policy.",
+      "Uses your existing Claude Code login, so no API key is stored. Sessions keep the " +
+        "conversation and the vault content its tools read in ~/.claude, under Claude " +
+        "Code's own retention policy.",
     );
   const statusEl = detectionItem.controlEl.createSpan({
     cls: "lmsa-provider-detection",

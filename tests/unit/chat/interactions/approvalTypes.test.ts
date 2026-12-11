@@ -108,20 +108,20 @@ describe("vaultOpApprovalRequest", () => {
     expect(summaries.map((request) => request.summary)).toEqual([
       "Overwrite Notes/Alice.md (2 B)",
       "New folder Notes/Folder",
-      "Move a.md → b.md",
+      "Move a.md -> b.md",
       "Trash a.md",
-      "Move folder Drafts/X → Manuscript/X",
+      "Move folder Drafts/X -> Manuscript/X",
       "Trash folder Drafts/X",
-      'Replace "Silver Age" → "Golden Age" in 2 notes (3 matches)',
+      'Replace "Silver Age" -> "Golden Age" in 2 notes (3 matches)',
     ]);
     expect(summaries.map((request) => request.detail)).toEqual([
       "Notes/Alice.md",
       "Notes/Folder",
-      "a.md → b.md",
+      "a.md -> b.md",
       "a.md",
-      "Drafts/X → Manuscript/X",
+      "Drafts/X -> Manuscript/X",
       "Drafts/X",
-      '"Silver Age" → "Golden Age"',
+      '"Silver Age" -> "Golden Age"',
     ]);
     expect(summaries.every((request) => request.channel === "vault-op")).toBe(true);
   });
@@ -151,10 +151,10 @@ describe("splitSummaryAtTarget", () => {
       link: "Notes/Alice.md",
       after: " (2 B)",
     });
-    expect(splitSummaryAtTarget("Move a.md → b.md", "a.md")).toEqual({
+    expect(splitSummaryAtTarget("Move a.md -> b.md", "a.md")).toEqual({
       before: "Move ",
       link: "a.md",
-      after: " → b.md",
+      after: " -> b.md",
     });
   });
 

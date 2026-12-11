@@ -112,7 +112,7 @@ describe("resolveEdits, CRLF documents (P1-2)", () => {
   });
 
   it("resolves an LF search against a CRLF document with collapsed spacing as whitespace", () => {
-    // Double space → not exact, but the whitespace tier should still catch it once the
+    // Double space -> not exact, but the whitespace tier should still catch it once the
     // \r no longer defeats the collapse.
     const doc = "Line  one.\r\nLine two.\r\nLine three.";
     const r = resolveOne(doc, "Line one.\nLine two.");

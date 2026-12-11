@@ -137,7 +137,7 @@ describe("isSessionUsable", () => {
   it("rejects a regenerated (shorter) transcript", () => {
     const covered = turns(["user", "hi"], ["assistant", "yo"]);
     const meta = metaFor(covered, cfg());
-    // Last assistant removed for regeneration → transcript ends at the user turn.
+    // Last assistant removed for regeneration -> transcript ends at the user turn.
     const live = turns(["user", "hi"]);
     expect(isSessionUsable(meta, live, cfg())).toBe(false);
   });

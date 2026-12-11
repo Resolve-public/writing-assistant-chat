@@ -163,7 +163,7 @@ export function toVaultOperations(
         const v = validateReplaceInVault(tc.arguments);
         if (!v.ok) return fail(v.error);
         const found = probes.replaceTargets(tc.id);
-        // No matches, or no scan in this context (overlay building) → emit nothing.
+        // No matches, or no scan in this context (overlay building) -> emit nothing.
         // A zero-match replace is not an error; the model learns it via the op's
         // disposition / the handler's acknowledgement, so the proposal just omits it.
         if (!found || found.targets.length === 0) return;

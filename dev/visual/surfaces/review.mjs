@@ -121,7 +121,7 @@ export const REVIEW_SURFACES = {
               "tool",
               toolTurnBody(
                 "Move file",
-                "Drafts/Old Scene.md → Drafts/Revised Scene.md",
+                "Drafts/Old Scene.md -> Drafts/Revised Scene.md",
                 "Running",
               ),
               {

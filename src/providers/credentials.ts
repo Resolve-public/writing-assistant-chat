@@ -91,7 +91,7 @@ export interface CredentialStore {
 export class MissingCredentialError extends Error {
   constructor(
     providerLabel: string,
-    remedy = `${providerLabel} API key not configured. Add your key in Settings → Providers.`,
+    remedy = `${providerLabel} API key not configured. Add your key in Settings -> Providers.`,
   ) {
     super(remedy);
     this.name = "MissingCredentialError";
@@ -105,7 +105,7 @@ export const SIGNED_OUT_CHATGPT: ChatGptSession = {
     Promise.reject(
       new MissingCredentialError(
         "ChatGPT",
-        "Not signed in to ChatGPT. Sign in with ChatGPT in Settings → Providers.",
+        "Not signed in to ChatGPT. Sign in with ChatGPT in Settings -> Providers.",
       ),
     ),
   requestFacts: () => null,

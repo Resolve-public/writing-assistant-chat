@@ -212,7 +212,7 @@ export class LiveVaultReview implements VaultOpReviewer {
   /** Per-turn count of ops resolved to `auto` (feeds the gateway circuit breaker). */
   private autoSoFar = 0;
   /**
-   * opId / hunkId → its parked resolution, for `ask` ops/edits awaiting a click.
+   * opId / hunkId -> its parked resolution, for `ask` ops/edits awaiting a click.
    * Shared by both channels: file ops resolve via the timeline, edits via the
    * controller subscription. Keys are all `generateId()`, so they never collide.
    */
@@ -306,7 +306,7 @@ export class LiveVaultReview implements VaultOpReviewer {
     // Resolve `ask` ops **serially**, in proposal order
     // (ask-ops-resolve-as-batch-not-sequential): the user decides one before the
     // next is offered (the timeline mounts `serial`), and a decline propagates to
-    // dependent ops via {@link handleResolved} → {@link propagateDeclines}, failing
+    // dependent ops via {@link handleResolved} -> {@link propagateDeclines}, failing
     // them with a reason naming the declined prerequisite. Parked references are
     // captured up front so an op failed by propagation (which clears it from
     // `pending`) is still collected here.

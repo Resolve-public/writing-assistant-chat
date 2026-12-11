@@ -8,7 +8,7 @@ function usage(overrides: Partial<MessageUsage> = {}): MessageUsage {
 
 describe("describeSession", () => {
   it("returns null when the provider reports no session reuse", () => {
-    // No sessionReused field → not Claude Code → no session line at all.
+    // No sessionReused field -> not Claude Code -> no session line at all.
     expect(describeSession(usage())).toBeNull();
   });
 

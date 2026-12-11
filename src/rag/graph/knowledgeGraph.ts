@@ -19,11 +19,11 @@ function normalizeEntityName(name: string): string {
  * (BFS neighborhood), and file-level queries. Serializable for disk persistence.
  */
 export class KnowledgeGraph {
-  /** Normalized name → entity. */
+  /** Normalized name -> entity. */
   private entities = new Map<string, GraphEntity>();
   /** All relations. */
   private relations: GraphRelation[] = [];
-  /** filePath → set of normalized entity names found in that file. */
+  /** filePath -> set of normalized entity names found in that file. */
   private fileEntityIndex = new Map<string, Set<string>>();
   /** Tracks which files have been extracted. */
   private fileMeta: GraphFileMeta[] = [];
@@ -95,7 +95,7 @@ export class KnowledgeGraph {
 
   /**
    * BFS traversal: find entities within `maxHops` of a starting entity.
-   * Returns a map of normalized entity name → hop distance.
+   * Returns a map of normalized entity name -> hop distance.
    */
   getNeighborhood(entityName: string, maxHops: number): Map<string, number> {
     const startKey = normalizeEntityName(entityName);
@@ -146,7 +146,7 @@ export class KnowledgeGraph {
 
   /**
    * Get all source files for entities within `maxHops` of the given entity.
-   * Returns a map of filePath → relevance (inverse hop distance).
+   * Returns a map of filePath -> relevance (inverse hop distance).
    */
   getRelevantFiles(entityName: string, maxHops: number): Map<string, number> {
     const neighborhood = this.getNeighborhood(entityName, maxHops);
@@ -280,7 +280,7 @@ export class KnowledgeGraph {
   renameFile(oldPath: string, newPath: string): void {
     if (oldPath === newPath) return;
 
-    // Re-key the file→entity index, and rewrite each affected entity's
+    // Re-key the file->entity index, and rewrite each affected entity's
     // sourceFiles entry from the old path to the new one.
     const entityNames = this.fileEntityIndex.get(oldPath);
     if (entityNames) {

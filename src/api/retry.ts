@@ -143,7 +143,7 @@ export async function withRetry<T>(
 
 /**
  * Retry-on-first-error wrapper for a streaming request. The chat send path streams
- * via {@link ../chat/actions/toolLoop.runToolLoop} → `ChatClient.stream`; unlike
+ * via {@link ../chat/actions/toolLoop.runToolLoop} -> `ChatClient.stream`; unlike
  * {@link withRetry} on the non-streaming `complete()`, a transient 429 / 5xx (incl.
  * Anthropic 529 "overloaded") on a stream surfaces as the delta generator throwing
  * before it yields its first token. This re-issues the whole stream while nothing

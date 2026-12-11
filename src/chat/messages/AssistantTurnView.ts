@@ -33,6 +33,7 @@ import {
   type ActionReviewControl,
 } from "./actionLedgerReview";
 import { ActionLedgerEvidenceView } from "./ActionLedgerEvidenceView";
+import { setTextWithLinks } from "./linkSegments";
 
 export interface AssistantTurnViewRefreshOptions {
   actionLedger?: readonly ToolActionLedgerEntry[];
@@ -769,7 +770,7 @@ export class AssistantTurnView {
       "is-failed",
     );
     this.emptyEl.addClass(`is-${emptyState.kind}`);
-    this.emptyLabelEl.setText(emptyState.label);
+    setTextWithLinks(this.emptyLabelEl, emptyState.label);
     this.emptyMarkerEl.empty();
     setIcon(
       this.emptyMarkerEl,
@@ -799,7 +800,7 @@ export class AssistantTurnView {
       this.noticeEl.setText("");
       return;
     }
-    this.noticeEl.setText(model.notice.label);
+    setTextWithLinks(this.noticeEl, model.notice.label);
     this.noticeEl.setAttribute("role", "status");
     this.noticeEl.toggleClass(
       "is-error",

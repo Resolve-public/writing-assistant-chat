@@ -55,7 +55,9 @@ export type ChatGptAccountState =
   | "missing";
 
 export type SignInOutcome =
-  | { ok: true; state: "ready" | "plan-not-granted" }
+  | { ok: true; state: "plan-not-granted" }
+  /** `models` is the model listing that followed; a failure leaves the sign-in good. */
+  | { ok: true; state: "ready"; models: ModelRefreshOutcome }
   | {
       ok: false;
       reason: "denied" | "cancelled" | "timed-out" | "port-busy" | "in-progress" | "failed";
@@ -121,7 +123,7 @@ export class ChatGptAccountError extends Error {
   }
 }
 
-const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings → Providers.";
+const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings -> Providers.";
 
 /**
  * The user's ChatGPT account (RFC-0019 decisions 16, 17 and 24 to 27).
@@ -216,7 +218,7 @@ export class ChatGptAccount implements ChatGptSession {
     if (!hasPlanScope(tokens)) {
       throw new ChatGptAccountError(
         "plan-not-granted",
-        "ChatGPT plan usage is not allowed for this sign-in. Allow it in Settings → Providers.",
+        "ChatGPT plan usage is not allowed for this sign-in. Allow it in Settings -> Providers.",
       );
     }
     if (this.now() < tokens.refreshAfter) return tokens.accessToken;
@@ -251,7 +253,7 @@ export class ChatGptAccount implements ChatGptSession {
     try {
       return await this.runSignIn(options.consent === true);
     } catch (error) {
-      return failed(`The sign-in did not finish: ${describe(error)}`);
+      return failed(`The sign-in did not finish (${describe(error)}).`);
     } finally {
       this.signingIn = false;
       this.pendingListener = null;
@@ -323,7 +325,7 @@ export class ChatGptAccount implements ChatGptSession {
             "to ChatGPT) and try again.",
         };
       }
-      return failed(`Could not open a local port for the sign-in: ${describe(error)}`);
+      return failed(`Could not open a local port for the sign-in (${describe(error)}).`);
     }
     this.pendingListener = listener;
 
@@ -332,7 +334,7 @@ export class ChatGptAccount implements ChatGptSession {
       discovery = await this.loadDiscovery();
     } catch (error) {
       listener.close();
-      return failed(`Could not reach OpenAI's sign-in service: ${describe(error)}`);
+      return failed(`Could not reach OpenAI's sign-in service (${describe(error)}).`);
     }
 
     const attempt = await newAttemptSecrets();
@@ -379,7 +381,9 @@ export class ChatGptAccount implements ChatGptSession {
         message: "The sign-in was declined in the browser. Nothing was changed.",
       };
     }
-    if (callback.kind === "rejected") return failed(`The sign-in was refused: ${callback.reason}.`);
+    if (callback.kind === "rejected") {
+      return failed(`The sign-in was refused because ${callback.reason}.`);
+    }
 
     const exchange = await this.deps.http.postForm(discovery.tokenEndpoint, {
       grant_type: "authorization_code",
@@ -405,7 +409,9 @@ export class ChatGptAccount implements ChatGptSession {
       nonce: attempt.nonce,
       now: receivedAt,
     });
-    if (!verified.ok) return failed(`The sign-in could not be verified: ${verified.reason}.`);
+    if (!verified.ok) {
+      return failed(`The sign-in could not be verified because ${verified.reason}.`);
+    }
     if (registration.subject !== null && verified.claims.sub !== registration.subject) {
       return failed(
         "You signed in with a different ChatGPT account from the one this vault is " +
@@ -434,8 +440,7 @@ export class ChatGptAccount implements ChatGptSession {
     if (!hasPlanScope(tokens)) return { ok: true, state: "plan-not-granted" };
     // The model list is the provider's catalog; a failure here leaves the sign-in good
     // and the card's refresh control to retry.
-    await this.refreshModels();
-    return { ok: true, state: "ready" };
+    return { ok: true, state: "ready", models: await this.refreshModels() };
   }
 
   // -------------------------------------------------------------------------
@@ -490,7 +495,7 @@ export class ChatGptAccount implements ChatGptSession {
       throw new ChatGptAccountError(
         "invalid-client",
         "OpenAI no longer recognises this vault's registration (invalid_client). " +
-          "This is a plugin fault; please report it.",
+          "This is a plugin fault, please report it.",
       );
     }
     // A 5xx or an unrecognised reply clears nothing (Sign in with ChatGPT docs).
@@ -556,7 +561,7 @@ export class ChatGptAccount implements ChatGptSession {
       default:
         return new ChatGptAccountError(
           "signed-out",
-          "Not signed in to ChatGPT. Sign in with ChatGPT in Settings → Providers.",
+          "Not signed in to ChatGPT. Sign in with ChatGPT in Settings -> Providers.",
         );
     }
   }

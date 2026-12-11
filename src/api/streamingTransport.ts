@@ -88,22 +88,14 @@ export async function* streamNode(
       // fed through the SSE parser, yielding zero deltas and producing an
       // empty response with no error shown to the user.
       if (res.statusCode && res.statusCode >= 400) {
+        const status = res.statusCode;
         let errorBody = "";
         res.on("data", (chunk: Buffer) => (errorBody += chunk.toString()));
         res.on("end", () => {
-          let message = `HTTP ${res.statusCode}`;
-          try {
-            const parsed = JSON.parse(errorBody) as Record<string, unknown>;
-            const err = parsed.error as Record<string, unknown> | string | undefined;
-            // Anthropic/OpenAI wrap the text ({error:{message}}); LM Studio
-            // returns a bare string ({error:"…"}), surface both, or the user
-            // sees a naked "HTTP 400" with the actionable text swallowed.
-            if (typeof err === "string") message += `: ${err}`;
-            else if (typeof err?.message === "string") message += `: ${err.message}`;
-          } catch {
-            if (errorBody.length > 0 && errorBody.length < 200) message += `: ${errorBody}`;
-          }
-          error = new Error(message);
+          // The same builder as streamFetch: the message keeps its "HTTP <status>: <text>"
+          // form for every body shape, and the code, param and type stay structured so a
+          // client can recognise a specific refusal.
+          error = apiHttpErrorFromBody(status, errorBody);
           done = true;
           notify();
         });
@@ -129,7 +121,19 @@ export async function* streamNode(
             continue; // Skip malformed chunks from the stream.
           }
 
-          onEvent?.(parsed, payload);
+          // A listener that throws (a translator failing the run on an in-stream error)
+          // fails the stream, as it does under streamFetch. Thrown here, inside a socket
+          // callback, it would escape as an uncaught exception instead.
+          try {
+            onEvent?.(parsed, payload);
+          } catch (listenerError) {
+            error =
+              listenerError instanceof Error ? listenerError : new Error(String(listenerError));
+            done = true;
+            req?.destroy();
+            notify();
+            return;
+          }
 
           const sseError = extractSSEError(parsed);
           if (sseError) {

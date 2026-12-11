@@ -562,7 +562,7 @@ describe("buildAnthropicPayload sampling-param gate (by model family)", () => {
   });
 });
 
-describe("buildAnthropicPayload reasoning → adaptive thinking + effort (by model)", () => {
+describe("buildAnthropicPayload reasoning -> adaptive thinking + effort (by model)", () => {
   // The profile reasoning level maps to adaptive thinking + the effort control on
   // current-gen models. Adaptive (`thinking: {type:"adaptive"}`) is the only on-mode;
   // budget_tokens 400s. Verified against the bundled claude-api reference.

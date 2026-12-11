@@ -31,13 +31,13 @@ describe("dispositionMessage", () => {
   });
 
   it("shows both endpoints for a move", () => {
-    expect(dispositionMessage(MOVE, "applied")).toBe('Moved "a.md" → "b.md".');
+    expect(dispositionMessage(MOVE, "applied")).toBe('Moved "a.md" -> "b.md".');
   });
 
   it("reports folder ops with folder-aware verbs", () => {
     const moveFolder: VaultOperation = { kind: "moveFolder", from: "Drafts/X", to: "Manuscript/X" };
     const trashFolder: VaultOperation = { kind: "trashFolder", path: "Drafts/X" };
-    expect(dispositionMessage(moveFolder, "applied")).toBe('Moved folder "Drafts/X" → "Manuscript/X".');
+    expect(dispositionMessage(moveFolder, "applied")).toBe('Moved folder "Drafts/X" -> "Manuscript/X".');
     expect(dispositionMessage(trashFolder, "applied")).toBe('Trashed folder "Drafts/X".');
     expect(dispositionMessage(trashFolder, "failed", "the folder is not empty")).toBe(
       'Error: could not trash folder "Drafts/X", the folder is not empty.',
@@ -46,10 +46,10 @@ describe("dispositionMessage", () => {
 
   it("reports a replace with its terms, note count, and match count", () => {
     expect(dispositionMessage(REPLACE, "applied")).toBe(
-      'Replaced "Silver Age" → "Golden Age" in 2 notes (3 matches).',
+      'Replaced "Silver Age" -> "Golden Age" in 2 notes (3 matches).',
     );
     expect(dispositionMessage(REPLACE, "failed", "a file changed on disk")).toBe(
-      'Error: could not replace "Silver Age" → "Golden Age" in 2 notes (3 matches), a file changed on disk.',
+      'Error: could not replace "Silver Age" -> "Golden Age" in 2 notes (3 matches), a file changed on disk.',
     );
   });
 
@@ -66,7 +66,7 @@ describe("dispositionMessage", () => {
       'Error: could not create "Notes/Alice.md", path exists.',
     );
     expect(dispositionMessage(MOVE, "failed", "target busy")).toBe(
-      'Error: could not move "a.md" → "b.md", target busy.',
+      'Error: could not move "a.md" -> "b.md", target busy.',
     );
   });
 

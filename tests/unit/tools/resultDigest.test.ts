@@ -273,8 +273,8 @@ describe("formatResultDigest, non-discovery tools get no digest", () => {
   // typechecked `kind`, so tsc is that half's parser and no test can add to it.
   it("neither pathway of move or trash reaches a pointer extractor", () => {
     const results: Array<[string, Record<string, unknown>, string]> = [
-      ["move", { from: "A.md", to: "B.md" }, 'Move "A.md" → "B.md" queued for review.'],
-      ["move", { from: "A", to: "B" }, 'Move folder "A" → "B" queued for review.'],
+      ["move", { from: "A.md", to: "B.md" }, 'Move "A.md" -> "B.md" queued for review.'],
+      ["move", { from: "A", to: "B" }, 'Move folder "A" -> "B" queued for review.'],
       ["trash", { path: "A.md" }, 'Trash "A.md" queued for review.'],
       ["trash", { path: "A" }, 'Trash folder "A" queued for review.'],
     ];

@@ -117,7 +117,7 @@ describe("validateInsertIntoNote", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Conversion (tool call → structural EditBlock)
+// Conversion (tool call -> structural EditBlock)
 // ---------------------------------------------------------------------------
 
 describe("convertToolCallToEditBlock for insert_into_note", () => {
@@ -166,7 +166,7 @@ describe("convertToolCallToEditBlock for insert_into_note", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Resolution semantics (the seam: anchor → searchText/replaceText)
+// Resolution semantics (the seam: anchor -> searchText/replaceText)
 // ---------------------------------------------------------------------------
 
 describe("resolveStructuralEditBlocks for insert_into_note", () => {

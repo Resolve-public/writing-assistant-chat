@@ -148,7 +148,7 @@ describe("ClaudeCodeClient send-path preflight", () => {
         };
       })(),
     );
-    // Legacy path: no session, SDK unusable, no MCP → pure-analyst subprocess.
+    // Legacy path: no session, SDK unusable, no MCP -> pure-analyst subprocess.
     const client = new ClaudeCodeClient("claude", { useSdk: false });
 
     await drain(client.stream(request("hello"), "haiku", params, detachedAttemptContext("t")).events);

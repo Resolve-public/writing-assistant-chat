@@ -142,7 +142,7 @@ export function toVaultRelativePath(
 ): string {
   const slashed = rawPath.replace(/\\/g, "/").replace(/\/+$/, "");
 
-  // 1) Absolute path inside the vault → strip the base path, then any redundant
+  // 1) Absolute path inside the vault -> strip the base path, then any redundant
   //    vault-name segment left in the remainder.
   if (basePath) {
     const root = basePath.replace(/\\/g, "/").replace(/\/+$/, "");
@@ -156,7 +156,7 @@ export function toVaultRelativePath(
     }
   }
 
-  // 2) Relative path (or absolute path outside the vault) → only strip a
+  // 2) Relative path (or absolute path outside the vault) -> only strip a
   //    redundant leading vault-name segment; otherwise leave it for the validators.
   const stripped = stripVaultNamePrefix(slashed, vaultName);
   return stripped === slashed ? rawPath : stripped;

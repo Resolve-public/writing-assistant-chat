@@ -4,7 +4,7 @@
  *
  * Every other module imports the SDK *through here* so the rest of the codebase
  * names one import path, and the SDK↔plugin coupling (version pin, the
- * `import.meta.url`→`createRequire` bundling shim in `esbuild.config.mjs`) is
+ * `import.meta.url`->`createRequire` bundling shim in `esbuild.config.mjs`) is
  * isolated to one place. The session engine consumes `query()` and
  * `createSdkMcpServer()` behind this seam.
  *

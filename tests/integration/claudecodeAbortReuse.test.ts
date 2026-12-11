@@ -35,7 +35,7 @@ import type { ConversationMessage } from "../../src/shared/types";
  * Phase 1 end-to-end: a zero-text clean interrupt banks coveredCount = turns + 1
  * with an empty assistant turn (section 6.1). Pre-phase the chat layer persisted NO
  * assistant message for an empty abort, so the next turn's transcript was one
- * turn short → a guaranteed `turn-count` rebuild. Persist-always makes the
+ * turn short -> a guaranteed `turn-count` rebuild. Persist-always makes the
  * transcript match the banked prefix, so the next turn REUSES the live session.
  */
 
@@ -64,7 +64,7 @@ function makeStore() {
   return { store, messages };
 }
 
-describe("claudecode zero-text interrupt → next-turn reuse", () => {
+describe("claudecode zero-text interrupt -> next-turn reuse", () => {
   beforeEach(() => {
     // Block body: an expression-bodied arrow would return mockReset()'s value (the
     // mock itself), which vitest then invokes as a teardown, calling query() with no

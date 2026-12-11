@@ -750,14 +750,14 @@ describe("runToolLoop callback-sequence characterization", () => {
     } as unknown as LiveVaultReview;
 
     const client = countingClient([
-      // Round 0: read-only reasoning round (vault search + think) → committed reasoning.
+      // Round 0: read-only reasoning round (vault search + think) -> committed reasoning.
       { deltas: ["Let me look around. "], toolCalls: [vr0, th0], stopReason: "tool_use" },
       // Round 1: read + vault-op + edit, but the mutation cap keeps only up to the first
       // mutation (vr1 + vo1) and defers the second mutation (ed1) so the model gets the
-      // vault-op's approval result before the edit is gated. Mutating narration →
+      // vault-op's approval result before the edit is gated. Mutating narration ->
       // answer-track.
       { deltas: ["Now I'll make changes."], toolCalls: [vr1, vo1, ed1], stopReason: "tool_use" },
-      // Round 3: final answer → single post-loop flush. (Round 2 is the drained edit,
+      // Round 3: final answer -> single post-loop flush. (Round 2 is the drained edit,
       // replayed from the buffer with no model stream, so the model is streamed 3 times
       // across 4 rounds.)
       { deltas: ["All done."], toolCalls: null, stopReason: "end_turn" },

@@ -169,14 +169,14 @@ export function describeAssessment(
   const search = resolved.editBlock.searchText;
 
   if (!applies) {
-    return `${noun} ${index + 1} → NO MATCH for "${snippet(search)}", ${closestParagraphDiagnosis(search, document)}`;
+    return `${noun} ${index + 1} -> NO MATCH for "${snippet(search)}", ${closestParagraphDiagnosis(search, document)}`;
   }
 
   const location =
     overlaps.length > 0
       ? overlaps.join(" + ")
       : `lines ${resolved.startLine}–${resolved.endLine} (outside labeled regions)`;
-  return `${noun} ${index + 1} → ${location} (${matchQuality(resolved)})`;
+  return `${noun} ${index + 1} -> ${location} (${matchQuality(resolved)})`;
 }
 
 // ---------------------------------------------------------------------------

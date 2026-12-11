@@ -463,7 +463,7 @@ export class ClaudeCodeClient implements ChatClient {
     ];
 
     // Only sent for an explicit selection: omitted, the CLI runs on the model's
-    // own default, mirroring the SDK path's null → send-nothing behavior.
+    // own default, mirroring the SDK path's null -> send-nothing behavior.
     if (isEffortLevel(params.reasoning)) {
       args.push("--effort", params.reasoning);
     }

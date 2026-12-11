@@ -79,7 +79,7 @@ export class VaultIndexer {
 
   /** Per-file debounce timers for watcher-triggered (re-)indexing. */
   private readonly indexTimers = new Map<string, number>();
-  /** Paths with an index run currently in flight (read → embed → store). */
+  /** Paths with an index run currently in flight (read -> embed -> store). */
   private readonly indexing = new Set<string>();
   /** Paths that changed again mid-flight and must be re-indexed once that run ends. */
   private readonly dirty = new Set<string>();

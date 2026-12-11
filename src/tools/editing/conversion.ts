@@ -8,7 +8,7 @@ import {
 import type { FrontmatterOperation } from "./validation";
 
 // ---------------------------------------------------------------------------
-// Tool call → EditBlock conversion
+// Tool call -> EditBlock conversion
 // ---------------------------------------------------------------------------
 
 /**
@@ -104,7 +104,7 @@ function mergeUpdateFrontmatterCalls(calls: ToolCall[]): EditBlock | null {
 /**
  * Convert a single edit tool call into an EditBlock. Unlike
  * {@link toolCallsToEditBlocks}, this does NOT merge multiple update_frontmatter
- * calls, it keeps one call → one block so the in-loop review can return one
+ * calls, it keeps one call -> one block so the in-loop review can return one
  * disposition per tool call (the loop's one-result-per-call contract).
  */
 export function convertToolCallToEditBlock(tc: ToolCall): EditBlock | null {

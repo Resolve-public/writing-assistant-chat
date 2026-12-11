@@ -57,7 +57,7 @@ describe("classOf / targetPaths", () => {
     expect(resolveGate(replace(["a.md"]), { ...basePolicy, overwrite: "deny" }, 0)).toBe("deny");
   });
 
-  test("folder ops reuse their file siblings' gate class (moveFolder→move, trashFolder→trash)", () => {
+  test("folder ops reuse their file siblings' gate class (moveFolder->move, trashFolder->trash)", () => {
     const moveFolder: VaultOperation = { kind: "moveFolder", from: "A", to: "B" };
     const trashFolder: VaultOperation = { kind: "trashFolder", path: "A" };
     expect(classOf(moveFolder)).toBe("move");
@@ -114,13 +114,13 @@ describe("resolveGate", () => {
       .toBe("ask");
   });
 
-  test("out-of-scope downgrades auto→ask", () => {
+  test("out-of-scope downgrades auto->ask", () => {
     const policy = { ...basePolicy, scopes: ["AI drafts"] };
     expect(resolveGate(create("AI drafts/a.md"), policy, 0)).toBe("auto");
     expect(resolveGate(create("elsewhere/a.md"), policy, 0)).toBe("ask");
   });
 
-  test("count past maxAutoOps downgrades auto→ask", () => {
+  test("count past maxAutoOps downgrades auto->ask", () => {
     const policy = { ...basePolicy, maxAutoOps: 2 };
     expect(resolveGate(create("a.md"), policy, 1)).toBe("auto");
     expect(resolveGate(create("a.md"), policy, 2)).toBe("ask");
@@ -143,13 +143,13 @@ describe("resolveEditGate", () => {
     expect(resolveEditGate({ ...basePolicy, edit: "deny" }, "Story.md", 0)).toBe("deny");
   });
 
-  test("out-of-scope downgrades auto→ask", () => {
+  test("out-of-scope downgrades auto->ask", () => {
     const policy = { ...basePolicy, edit: "auto" as const, scopes: ["AI drafts"] };
     expect(resolveEditGate(policy, "AI drafts/a.md", 0)).toBe("auto");
     expect(resolveEditGate(policy, "elsewhere/a.md", 0)).toBe("ask");
   });
 
-  test("shares the per-turn auto budget, count past maxAutoOps downgrades auto→ask", () => {
+  test("shares the per-turn auto budget, count past maxAutoOps downgrades auto->ask", () => {
     const policy = { ...basePolicy, edit: "auto" as const, maxAutoOps: 2 };
     expect(resolveEditGate(policy, "Story.md", 1)).toBe("auto");
     expect(resolveEditGate(policy, "Story.md", 2)).toBe("ask");

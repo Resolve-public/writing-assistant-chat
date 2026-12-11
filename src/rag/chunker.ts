@@ -22,14 +22,14 @@ export function preprocessMarkdown(content: string): string {
   processed = processed.replace(/!\[\[.*?\]\]/g, "");
   processed = processed.replace(/!\[.*?\]\(.*?\)/g, "");
 
-  // 4. Resolve wikilinks: [[Note|Display]] → Display, [[Note]] → Note
+  // 4. Resolve wikilinks: [[Note|Display]] -> Display, [[Note]] -> Note
   processed = processed.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, "$2");
   processed = processed.replace(/\[\[([^\]]+)\]\]/g, "$1");
 
-  // 5. Strip markdown links: [text](url) → text
+  // 5. Strip markdown links: [text](url) -> text
   processed = processed.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
 
-  // 6. Clean tag syntax: #tag/subtag → tag subtag
+  // 6. Clean tag syntax: #tag/subtag -> tag subtag
   //    Only match tags at word boundaries, not inside headings.
   processed = processed.replace(/(?<=^|\s)#([a-zA-Z][\w/]*)/gm, (_, tag: string) =>
     tag.replace(/\//g, " "),

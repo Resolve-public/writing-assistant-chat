@@ -257,14 +257,14 @@ export function extractToolInput(
     case "move_folder":
     case "move":
       return typeof args.from === "string" && typeof args.to === "string"
-        ? `${args.from} → ${args.to}`
+        ? `${args.from} -> ${args.to}`
         : undefined;
     case "trash_file":
     case "trash_folder":
     case "trash": return typeof args.path === "string" ? args.path : undefined;
     case "replace_in_vault":
       return typeof args.search === "string" && typeof args.replace === "string"
-        ? `"${args.search}" → "${args.replace}"`
+        ? `"${args.search}" -> "${args.replace}"`
         : undefined;
     case "think": return typeof args.thought === "string" ? args.thought : undefined;
     case "recall_memory":

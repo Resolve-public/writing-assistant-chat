@@ -21,7 +21,7 @@ export default tseslint.config(
     rules: {
       "obsidianmd/ui/sentence-case": ["error", {
         enforceCamelCaseLower: true,
-        brands: [...DEFAULT_BRANDS, "LM Studio", "OpenAI", "Claude", "Claude Code", "Anthropic", "Electron"],
+        brands: [...DEFAULT_BRANDS, "LM Studio", "OpenAI", "ChatGPT", "Claude", "Claude Code", "Anthropic", "Electron"],
         acronyms: [...DEFAULT_ACRONYMS, "CORS", "TTL", "GPT", "LLM"],
         ignoreRegex: ["^sk-", "^https?://", "^\\d+\\s", "^e\\.g\\.\\s"],
       }],

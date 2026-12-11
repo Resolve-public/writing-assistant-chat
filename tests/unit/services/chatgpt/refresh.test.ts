@@ -6,7 +6,7 @@ import type { Harness } from "./fakeOpenAI";
 
 async function signedIn(): Promise<Harness> {
   const h = await makeHarness();
-  expect(await h.signInNew()).toEqual({ ok: true, state: "ready" });
+  expect(await h.signInNew()).toMatchObject({ ok: true, state: "ready" });
   h.posts.length = 0;
   return h;
 }

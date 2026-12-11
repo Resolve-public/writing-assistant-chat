@@ -243,7 +243,7 @@ describe("SdkSession", () => {
     expect(first.value).toBe("echo:hi");
     ac.abort();
 
-    // The terminal result is now read as a clean interrupt → AbortError surfaces.
+    // The terminal result is now read as a clean interrupt -> AbortError surfaces.
     await expect(gen.next()).rejects.toMatchObject({ name: "AbortError" });
     expect(interrupt).toHaveBeenCalledOnce();
     // Session survives for reuse with the partial reply banked as the covered turn.
@@ -301,7 +301,7 @@ describe("SdkSessionRegistry", () => {
       ),
     );
 
-    // Reuse → still one live session, one underlying process.
+    // Reuse -> still one live session, one underlying process.
     expect(registry.size).toBe(1);
     expect(queryMock).toHaveBeenCalledTimes(1);
   });
@@ -478,7 +478,7 @@ describe("SdkSessionRegistry", () => {
       ),
     );
 
-    // One mint → one harvest, carrying the handshake's ModelInfo entries.
+    // One mint -> one harvest, carrying the handshake's ModelInfo entries.
     expect(harvested).toHaveLength(1);
     expect(harvested[0]).toMatchObject([{ value: "opus" }]);
   });
@@ -797,7 +797,7 @@ describe("SdkSessionRegistry", () => {
     // Pull the first delta so the turn is in flight (busy).
     expect((await gen.next()).value).toBe("echo:user:hi");
 
-    // The idle window has elapsed, but the session is mid-turn → not evicted.
+    // The idle window has elapsed, but the session is mid-turn -> not evicted.
     registry.evictIdle(Date.now() + 120_000);
     expect(registry.size).toBe(1);
 

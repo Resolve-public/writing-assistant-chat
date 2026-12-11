@@ -9,7 +9,7 @@ import { modelKey, parseModelKey } from "../../../src/shared/modelKeys";
  * Legacy saved blobs carry `completionModels` / `embeddingModels` arrays with
  * synthetic profile ids. The migration derives per-provider `enabled` flags,
  * seeds the LM Studio last-seen cache and cloud custom-model lists from those
- * rows, records id aliases (old synthetic id → composed `provider:modelId`
+ * rows, records id aliases (old synthetic id -> composed `provider:modelId`
  * key), and rewrites stored pointers (RAG / knowledge graph / chat history
  * metas) onto the composed keys.
  */

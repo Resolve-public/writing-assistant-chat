@@ -5,7 +5,7 @@ import type { PathState, TargetFingerprint, VaultOperation } from "../../../src/
 
 const FP: TargetFingerprint = { mtime: 100, size: 50 };
 
-/** Build a fake disk from a map of path → [state, fingerprint?]. */
+/** Build a fake disk from a map of path -> [state, fingerprint?]. */
 function disk(entries: Record<string, [PathState, TargetFingerprint?]>): DiskSnapshot {
   return {
     state: (p) => entries[p]?.[0] ?? "absent",
@@ -98,7 +98,7 @@ describe("preflight", () => {
 });
 
 describe("orderOps", () => {
-  test("orders by kind: createDir → create/overwrite → move → trash", () => {
+  test("orders by kind: createDir -> create/overwrite -> move -> trash", () => {
     const ops: VaultOperation[] = [
       { kind: "trash", path: "old.md", expect: FP, snapshot: "" },
       { kind: "move", from: "x.md", to: "y.md", expect: FP },

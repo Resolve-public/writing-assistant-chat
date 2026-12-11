@@ -311,11 +311,11 @@ describe("retired tool names still render", () => {
     expect(
       extractToolInput({ name: "move_file", arguments: { from: "A.md", to: "B.md" } }),
       "extractToolInput lost the retired case for \"move_file\"",
-    ).toBe("A.md → B.md");
+    ).toBe("A.md -> B.md");
     expect(
       extractToolInput({ name: "move_folder", arguments: { from: "A", to: "B" } }),
       "extractToolInput lost the retired case for \"move_folder\"",
-    ).toBe("A → B");
+    ).toBe("A -> B");
     for (const name of ["trash_file", "trash_folder"]) {
       expect(
         extractToolInput({ name, arguments: { path: "Inbox/Obsolete.md" } }),

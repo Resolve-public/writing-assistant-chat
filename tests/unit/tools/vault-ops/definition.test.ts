@@ -26,7 +26,7 @@ describe("allowedVaultOpsTools", () => {
 
   test("denying one class leaves the other's tool, and takes its folder pathway with it", () => {
     // A merged tool carries both pathways, and the folder kinds gate as their file
-    // siblings (moveFolder→move, trashFolder→trash, see classOf), so denying a class
+    // siblings (moveFolder->move, trashFolder->trash, see classOf), so denying a class
     // removes the whole tool. There is no longer a separate folder tool that could be
     // left behind holding a capability whose underlying class is denied.
     const noMove: VaultOpPolicy = { ...DEFAULT_VAULT_OP_POLICY, move: "deny" };

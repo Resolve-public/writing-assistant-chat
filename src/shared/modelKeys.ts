@@ -18,12 +18,12 @@ import type { ProviderOption } from "./types";
 const PROVIDER_DISPLAY_ORDER: Record<ProviderOption, number> = {
   lmstudio: 0,
   anthropic: 1,
-  openai: 2,
-  claudecode: 3,
+  claudecode: 2,
+  openai: 3,
   chatgpt: 4,
 };
 
-/** All provider keys in display order. */
+/** All provider keys in display order: local first, then each vendor's API beside its plan. */
 export const PROVIDER_OPTIONS: readonly ProviderOption[] = (
   Object.keys(PROVIDER_DISPLAY_ORDER) as ProviderOption[]
 ).sort((a, b) => PROVIDER_DISPLAY_ORDER[a] - PROVIDER_DISPLAY_ORDER[b]);

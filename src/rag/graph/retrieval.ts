@@ -7,7 +7,7 @@ import type { RagContextBlock } from "../../shared/chatRequest";
 export interface GraphRetrievalContext {
   /** Entities whose names appeared in the query. */
   matchedEntities: GraphEntity[];
-  /** filePath → relevance (0–1), aggregated from all matched entities + their neighborhoods. */
+  /** filePath -> relevance (0–1), aggregated from all matched entities + their neighborhoods. */
   relevantFiles: Map<string, number>;
 }
 

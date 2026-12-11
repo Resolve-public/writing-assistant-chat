@@ -401,8 +401,8 @@ describe("normalizeClaudeCodeEffortLevels", () => {
     expect(
       normalizeClaudeCodeEffortLevels({
         opus: "high", // not an array
-        sonnet: ["ultracode"], // junk-only → dropped, degrade to fallback
-        fable: ["high", "ultracode"], // mixed → filtered
+        sonnet: ["ultracode"], // junk-only -> dropped, degrade to fallback
+        fable: ["high", "ultracode"], // mixed -> filtered
         "": ["high"], // empty key
       }),
     ).toEqual({ fable: ["high"] });

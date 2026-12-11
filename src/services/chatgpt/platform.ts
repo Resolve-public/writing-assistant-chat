@@ -18,8 +18,10 @@ export const obsidianChatGptHttp: ChatGptHttp = {
       }),
     );
   },
-  async getJson(url) {
-    return toReply(await requestUrl({ url, method: "GET", throw: false }));
+  async getJson(url, headers) {
+    return toReply(
+      await requestUrl({ url, method: "GET", ...(headers ? { headers } : {}), throw: false }),
+    );
   },
 };
 

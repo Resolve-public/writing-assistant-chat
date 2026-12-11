@@ -81,9 +81,9 @@ function noteCountLabel(count: number): string {
 
 /** The target rendered in a message: move shows both endpoints, a replace its terms + reach. */
 function target(op: VaultOperation): string {
-  if (op.kind === "move" || op.kind === "moveFolder") return `"${op.from}" → "${op.to}"`;
+  if (op.kind === "move" || op.kind === "moveFolder") return `"${op.from}" -> "${op.to}"`;
   if (op.kind === "replaceInVault") {
-    return `"${op.search}" → "${op.replace}" in ${noteCountLabel(op.targets.length)} (${op.occurrences} matches)`;
+    return `"${op.search}" -> "${op.replace}" in ${noteCountLabel(op.targets.length)} (${op.occurrences} matches)`;
   }
   return `"${op.path}"`;
 }

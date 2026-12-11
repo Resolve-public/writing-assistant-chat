@@ -186,7 +186,7 @@ export class ClaudeCodeService {
     const correlation = (): "provider_id" | "none" =>
       handle.activeLease?.toolCorrelation ?? scope.correlationPosture;
 
-    // SDK path with a conversation id → persistent per-conversation session
+    // SDK path with a conversation id -> persistent per-conversation session
     // (ADR-0016): one live `claude` process reused across turns for context
     // retention + incremental caching. The session bakes model / systemPrompt /
     // agentic / toolNames; config drift cold-rebuilds it (see
@@ -223,7 +223,7 @@ export class ClaudeCodeService {
       };
     }
 
-    // SDK path without a conversation id (e.g. complete()) → stateless one-shot
+    // SDK path without a conversation id (e.g. complete()) -> stateless one-shot
     // with an in-process MCP server. The advertised tool set is the constant stable
     // superset; the per-run allow-list gates what may actually run.
     if (useSdk) {
@@ -247,7 +247,7 @@ export class ClaudeCodeService {
       };
     }
 
-    // Agentic mode off on the legacy path → pure analyst with no tools.
+    // Agentic mode off on the legacy path -> pure analyst with no tools.
     if (!agentic) {
       return {
         vaultRoot: this.vaultRoot,

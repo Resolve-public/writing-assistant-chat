@@ -2,8 +2,8 @@ import { ApiHttpError } from "./apiHttpError";
 
 export const CHATGPT_USAGE_URL = "https://chatgpt.com/settings/usage";
 
-const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings → Providers.";
-const PLUGIN_FAULT = "This is a fault in the plugin; please report it.";
+const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings -> Providers.";
+const PLUGIN_FAULT = "This is a fault in the plugin, please report it.";
 
 /** What a plan error means to the user, and whether the token set is now unusable. */
 export interface ChatGptPlanErrorMeaning {
@@ -25,7 +25,7 @@ export function chatGptPlanErrorMeaning(error: ApiHttpError): ChatGptPlanErrorMe
     case "subscription_sharing_invalid_user":
       return {
         remedy:
-          "ChatGPT refused this sign-in: it expired, or access was removed in ChatGPT's " +
+          "ChatGPT refused this sign-in. It expired, or access was removed in ChatGPT's " +
           `settings. ${SIGN_IN_AGAIN}`,
         removesAccess: true,
       };

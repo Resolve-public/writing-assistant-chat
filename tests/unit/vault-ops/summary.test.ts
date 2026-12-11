@@ -26,12 +26,12 @@ describe("opDetailLine", () => {
     expect(opDetailLine({ kind: "trashFolder", path: "Old" })).toBe("Old");
   });
 
-  it("returns from → to for moves", () => {
-    expect(opDetailLine({ kind: "move", from: "A.md", to: "B.md", expect: FP })).toBe("A.md → B.md");
-    expect(opDetailLine({ kind: "moveFolder", from: "X", to: "Y" })).toBe("X → Y");
+  it("returns from -> to for moves", () => {
+    expect(opDetailLine({ kind: "move", from: "A.md", to: "B.md", expect: FP })).toBe("A.md -> B.md");
+    expect(opDetailLine({ kind: "moveFolder", from: "X", to: "Y" })).toBe("X -> Y");
   });
 
-  it("returns the search → replace pair for a vault-wide replace", () => {
+  it("returns the search -> replace pair for a vault-wide replace", () => {
     const op: VaultOperation = {
       kind: "replaceInVault",
       search: "old",
@@ -41,7 +41,7 @@ describe("opDetailLine", () => {
       targets: [],
       occurrences: 0,
     };
-    expect(opDetailLine(op)).toBe('"old" → "new"');
+    expect(opDetailLine(op)).toBe('"old" -> "new"');
   });
 });
 
@@ -80,7 +80,7 @@ describe("summarizeOp", () => {
 
   it("summarizes a move with an arrow", () => {
     const op: VaultOperation = { kind: "move", from: "Inbox/D.md", to: "C/D.md", expect: FP };
-    expect(summarizeOp(op)).toBe("Move Inbox/D.md → C/D.md");
+    expect(summarizeOp(op)).toBe("Move Inbox/D.md -> C/D.md");
   });
 
   it("summarizes a trash", () => {
@@ -90,7 +90,7 @@ describe("summarizeOp", () => {
 
   it("summarizes a folder move with an arrow", () => {
     const op: VaultOperation = { kind: "moveFolder", from: "Drafts/Act II", to: "Manuscript/Act II" };
-    expect(summarizeOp(op)).toBe("Move folder Drafts/Act II → Manuscript/Act II");
+    expect(summarizeOp(op)).toBe("Move folder Drafts/Act II -> Manuscript/Act II");
   });
 
   it("summarizes a folder trash", () => {
@@ -112,7 +112,7 @@ describe("summarizeOp", () => {
       occurrences: 3,
     };
     expect(summarizeOp(op)).toBe(
-      'Replace "Silver Age" → "Golden Age" in 2 notes (3 matches)',
+      'Replace "Silver Age" -> "Golden Age" in 2 notes (3 matches)',
     );
   });
 
@@ -126,7 +126,7 @@ describe("summarizeOp", () => {
       targets: [{ path: "One.md", content: "x", expect: FP }],
       occurrences: 1,
     };
-    expect(summarizeOp(op)).toBe('Replace "a" → "b" in 1 note (1 matches)');
+    expect(summarizeOp(op)).toBe('Replace "a" -> "b" in 1 note (1 matches)');
   });
 });
 

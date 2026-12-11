@@ -28,15 +28,15 @@ export function summarizeOp(op: VaultOperation): string {
     case "createDir":
       return `New folder ${op.path}`;
     case "move":
-      return `Move ${op.from} → ${op.to}`;
+      return `Move ${op.from} -> ${op.to}`;
     case "trash":
       return `Trash ${op.path}`;
     case "moveFolder":
-      return `Move folder ${op.from} → ${op.to}`;
+      return `Move folder ${op.from} -> ${op.to}`;
     case "trashFolder":
       return `Trash folder ${op.path}`;
     case "replaceInVault":
-      return `Replace "${op.search}" → "${op.replace}" in ${noteCountLabel(op.targets.length)} (${op.occurrences} matches)`;
+      return `Replace "${op.search}" -> "${op.replace}" in ${noteCountLabel(op.targets.length)} (${op.occurrences} matches)`;
   }
 }
 
@@ -54,7 +54,7 @@ export function gateBadgeLabel(gate: Gate): string {
 
 /**
  * The step-detail line for an op: the target path a reviewer needs to see next to the
- * label ("Create folder" → which folder). Mirrors {@link ../tools/metadata.extractToolInput}
+ * label ("Create folder" -> which folder). Mirrors {@link ../tools/metadata.extractToolInput}
  * but derives from the op, so the review can fill it in even when the timeline step still
  * shows the streaming "…" placeholder (the Claude Code path only records the real detail
  * once the tool returns, i.e. after approval).
@@ -69,9 +69,9 @@ export function opDetailLine(op: VaultOperation): string {
       return op.path;
     case "move":
     case "moveFolder":
-      return `${op.from} → ${op.to}`;
+      return `${op.from} -> ${op.to}`;
     case "replaceInVault":
-      return `"${op.search}" → "${op.replace}"`;
+      return `"${op.search}" -> "${op.replace}"`;
   }
 }
 

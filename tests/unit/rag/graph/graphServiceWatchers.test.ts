@@ -186,9 +186,9 @@ describe("GraphService.getStaleFileCount", () => {
 
   test("counts only tracked files whose mtime changed since build", async () => {
     const files: FakeFile[] = [
-      { path: "a.md", stat: { mtime: 2 } }, // tracked at mtime 1 → changed
-      { path: "b.md", stat: { mtime: 1 } }, // tracked at mtime 1 → unchanged
-      { path: "c.md", stat: { mtime: 9 } }, // never tracked → not counted
+      { path: "a.md", stat: { mtime: 2 } }, // tracked at mtime 1 -> changed
+      { path: "b.md", stat: { mtime: 1 } }, // tracked at mtime 1 -> unchanged
+      { path: "c.md", stat: { mtime: 9 } }, // never tracked -> not counted
     ];
     const { app } = makeApp(files);
     service = new GraphService(app, "plugin-dir", credentials);

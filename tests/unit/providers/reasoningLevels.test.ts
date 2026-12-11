@@ -37,7 +37,7 @@ describe("resolveReasoningLevels", () => {
       "xhigh",
       "max",
     ]);
-    // 4.6 family: adaptive + max, but xhigh silently downgrades → not offered.
+    // 4.6 family: adaptive + max, but xhigh silently downgrades -> not offered.
     expect(resolveReasoningLevels(model("anthropic", "claude-opus-4-6"))).toEqual([
       "off",
       "low",

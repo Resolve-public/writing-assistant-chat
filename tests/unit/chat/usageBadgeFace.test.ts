@@ -21,7 +21,7 @@ describe("buildHeadline", () => {
   });
 
   it("falls back to total tokens for Claude Code (subscription, cost meaningless)", () => {
-    // 12300 + 456 = 12756 → "12.8k".
+    // 12300 + 456 = 12756 -> "12.8k".
     expect(buildHeadline(usage({ estimatedCostUsd: 0.05 }), "claudecode")).toEqual({
       text: "12.8k tok",
       isCost: false,

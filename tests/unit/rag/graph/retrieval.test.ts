@@ -87,7 +87,7 @@ describe("buildGraphContext", () => {
   test("reaches 2-hop files by default", () => {
     const ctx = buildGraphContext("Alice", graph);
 
-    // Alice → Bob (1 hop) → Charlie (2 hops), so file2.md should be reachable.
+    // Alice -> Bob (1 hop) -> Charlie (2 hops), so file2.md should be reachable.
     expect(ctx.relevantFiles.has("file2.md")).toBe(true);
 
     // Direct file should have higher relevance than 2-hop file.
@@ -298,7 +298,7 @@ describe("annotateBlockWithGraph", () => {
 
   test("excludes relationships from files with no directly matched entities", () => {
     // file2.md has Bob and Charlie, but neither is a direct query match.
-    // The Bob → Charlie "mentors" relationship should not appear.
+    // The Bob -> Charlie "mentors" relationship should not appear.
     const block = makeBlock("file2.md");
     const result = annotateBlockWithGraph(block, graph, matchedEntities);
 

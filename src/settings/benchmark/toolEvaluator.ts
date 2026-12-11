@@ -236,7 +236,7 @@ export function evaluateCorrectToolSelection(
   checks.push(
     check(
       "requested-changes",
-      "Performs both requested changes (status → complete, remove tags)",
+      "Performs both requested changes (status -> complete, remove tags)",
       missing.length === 0,
       missing.length === 0 ? undefined : `missing: ${missing.join("; ")}`
     )

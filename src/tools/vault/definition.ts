@@ -383,13 +383,13 @@ export const SEMANTIC_SEARCH_UNAVAILABLE_MESSAGE: Record<
     'Semantic search did not run: no embedding model is configured, so this vault has no ' +
     "semantic index and one cannot be built. Semantic search needs an embedding model to turn " +
     "notes into vectors; without one it is permanently unavailable, not merely empty. To enable " +
-    "it, add an embedding model under Settings → Embedding Model Profiles, then select it " +
-    "under Settings → Retrieval (RAG). For now, use search_content to find an exact word or " +
+    "it, add an embedding model under Settings -> Embedding Model Profiles, then select it " +
+    "under Settings -> Retrieval (RAG). For now, use search_content to find an exact word or " +
     "phrase, and list_directory / read to navigate by structure.",
   "index-empty":
     "Semantic search did not run: an embedding model is configured, but the index has never been " +
     "built, so there is nothing to search. This does NOT mean the vault is empty. Build it once " +
-    "with 'Build index' under Settings → Retrieval (RAG). Until that finishes, use " +
+    "with 'Build index' under Settings -> Retrieval (RAG). Until that finishes, use " +
     "search_content to find an exact word or phrase.",
   unreachable:
     "Semantic search did not run: the embedding model is configured and an index exists, but the " +

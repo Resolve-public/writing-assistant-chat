@@ -108,3 +108,25 @@ describe("resolveLandingCategory", () => {
     expect(category).toBe("lmstudio");
   });
 });
+
+// ChatGPT plan provider, Stage 4 step 3: the plan's slugs equal the API catalog's, so the same
+// model id under two providers must stay two models in every view of the picker.
+describe("a model id offered by both OpenAI and the ChatGPT plan", () => {
+  const api = model("openai", "gpt-6.1-terra", "GPT-6.1 Terra");
+  const plan = model("chatgpt", "gpt-6.1-terra", "GPT-6.1 Terra");
+  const both = [api, plan];
+
+  it("appears once under each provider", () => {
+    expect(modelsForCategory(both, "openai", [])).toEqual([api]);
+    expect(modelsForCategory(both, "chatgpt", [])).toEqual([plan]);
+  });
+
+  it("is starred per provider", () => {
+    expect(modelsForCategory(both, "favorites", [plan.id])).toEqual([plan]);
+    expect(isFavoriteModel(api, [plan.id])).toBe(false);
+  });
+
+  it("finds both in a search", () => {
+    expect(filterModelsByQuery(both, "terra")).toEqual([api, plan]);
+  });
+});

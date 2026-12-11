@@ -354,7 +354,7 @@ describe("KnowledgeGraph", () => {
   // ── renameFile ───────────────────────────────────────────────────
 
   describe("renameFile", () => {
-    test("re-keys file→entity index so the entity is reachable under the new path", () => {
+    test("re-keys file->entity index so the entity is reachable under the new path", () => {
       graph.addExtractions(
         "Characters/Arden.md",
         makeExtraction([

@@ -65,7 +65,7 @@ export function normalizeLoadedInstance(value: unknown): LMStudioLoadedInstance 
 
 /**
  * Parses `capabilities.reasoning` (`{ allowed_options, default }`). Absent or
- * malformed → undefined, which downstream means "no reasoning support": LM
+ * malformed -> undefined, which downstream means "no reasoning support": LM
  * Studio omits the field for models without it, and sending a reasoning value
  * anyway can break the request (native API 400s; some models' chat templates
  * fail to render even on the compat endpoint).

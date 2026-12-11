@@ -205,7 +205,7 @@ export const VAULT_OPS_TOOL_NAMES = new Set(ALL_VAULT_OPS_TOOLS.map((t) => t.nam
  *
  * `move` and `trash` resolve their operation kind from path state the same way, but
  * land on a single class either way: the folder kinds gate as their file siblings
- * (moveFolder→move, trashFolder→trash, see classOf), so denying "move" or "trash"
+ * (moveFolder->move, trashFolder->trash, see classOf), so denying "move" or "trash"
  * detaches the whole tool, folder pathway included.
  */
 const TOOL_POLICY_CLASSES: Record<string, GatedVaultOpClass[]> = {

@@ -120,7 +120,7 @@ describe("VectorStore", () => {
   test("deserialize rejects a poisoned index whose vectors don't match the stored dimension", () => {
     // Simulate an index written before vector-count validation existed: a good
     // 3-dim chunk plus a chunk whose vector was dropped (serialized empty). On
-    // reload this must be rejected wholesale (→ caller clears + rebuilds clean)
+    // reload this must be rejected wholesale (-> caller clears + rebuilds clean)
     // rather than loaded to silently under-retrieve the holed chunk.
     const healthy = new VectorStore("model-1");
     healthy.setFileChunks("a.md", [makeChunk("a.md", 0, [1, 2, 3])], makeMeta("a.md", 2));

@@ -23,7 +23,7 @@ import {
   makeDiskSnapshot,
 } from "./apply";
 
-/** A reviewable op paired with its id, so the result can record opId → inverse. */
+/** A reviewable op paired with its id, so the result can record opId -> inverse. */
 export interface BatchOp {
   id: string;
   op: VaultOperation;

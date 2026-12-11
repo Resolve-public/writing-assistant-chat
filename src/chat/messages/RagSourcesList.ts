@@ -48,7 +48,7 @@ function renderGraphContext(containerEl: HTMLElement, sources: RagSourceRef[]): 
   if (relationships.length > 0) {
     const relsEl = sectionEl.createDiv({ cls: "lmsa-chat-window-graph-relations" });
     for (const r of relationships) {
-      relsEl.createDiv({ cls: "lmsa-chat-window-graph-relation", text: `${r.source} → ${r.type} → ${r.target}` });
+      relsEl.createDiv({ cls: "lmsa-chat-window-graph-relation", text: `${r.source} -> ${r.type} -> ${r.target}` });
     }
   }
 }

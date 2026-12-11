@@ -44,7 +44,7 @@ describe("applyReplacement", () => {
   });
 
   test("wholeWord still matches a short token at a string boundary (the rename motive)", () => {
-    // Renaming a short character name (Sael → Sael the Younger) must hit the standalone
+    // Renaming a short character name (Sael -> Sael the Younger) must hit the standalone
     // mentions but never the ones embedded in a longer word.
     const { content, count } = applyReplacement("Sael spoke. Saelith watched. Sael", {
       search: "Sael",

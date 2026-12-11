@@ -31,7 +31,7 @@ const SESSION_REBUILD_LABELS: Record<SessionRebuildReason, string> = {
   "turn-count": "history changed",
 };
 
-/** Abbreviated count for the compact face (e.g. 12756 → "12.8k"). */
+/** Abbreviated count for the compact face (e.g. 12756 -> "12.8k"). */
 function formatTokenCount(tokens: number): string {
   if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
   if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k`;

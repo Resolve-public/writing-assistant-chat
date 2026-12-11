@@ -7,7 +7,7 @@ import {
   buildPendingOverlay,
 } from "../../../../src/tools/vault-ops/handlers";
 
-/** A fake app whose only disk knowledge is a path→state map. */
+/** A fake app whose only disk knowledge is a path->state map. */
 function makeApp(states: Record<string, "file" | "dir">): App {
   return {
     vault: {
@@ -138,7 +138,7 @@ describe("executeVaultOpTool", () => {
       );
       expect(result.isError).toBeUndefined();
       expect(result.content).toBe(
-        'Move "Inbox/Draft.md" → "Characters/Alice.md" queued for review.',
+        'Move "Inbox/Draft.md" -> "Characters/Alice.md" queued for review.',
       );
     });
 
@@ -150,7 +150,7 @@ describe("executeVaultOpTool", () => {
       );
       expect(result.isError).toBeUndefined();
       expect(result.content).toBe(
-        'Move folder "Drafts/Act II" → "Manuscript/Act II" queued for review.',
+        'Move folder "Drafts/Act II" -> "Manuscript/Act II" queued for review.',
       );
     });
 
@@ -228,7 +228,7 @@ describe("buildPendingOverlay (intra-turn dependencies, spec section 4)", () => 
     ]);
     expect(overlay.get("A.md")).toBe("file");
 
-    // move A→B now validates against the overlay rather than failing "source not found".
+    // move A->B now validates against the overlay rather than failing "source not found".
     const result = executeVaultOpTool(call("move", { from: "A.md", to: "B.md" }), {
       app,
       overlay,
@@ -236,7 +236,7 @@ describe("buildPendingOverlay (intra-turn dependencies, spec section 4)", () => 
     expect(result.isError).toBeUndefined();
   });
 
-  it("chains write → move so a follow-up move sees the moved destination", () => {
+  it("chains write -> move so a follow-up move sees the moved destination", () => {
     const app = makeApp({});
     const overlay = buildPendingOverlay(app, [
       call("write_file", { path: "A.md", content: "x" }),

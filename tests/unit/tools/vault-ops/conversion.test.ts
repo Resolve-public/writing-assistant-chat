@@ -27,7 +27,7 @@ const call = (name: string, args: Record<string, unknown>, id = "t1"): ToolCall 
 });
 
 describe("toVaultOperations", () => {
-  test("write_file to a new path → create", () => {
+  test("write_file to a new path -> create", () => {
     const { ops, errors } = toVaultOperations(
       [call("write_file", { path: "a.md", content: "hi" })],
       probes(),
@@ -36,7 +36,7 @@ describe("toVaultOperations", () => {
     expect(ops).toEqual([{ kind: "create", path: "a.md", content: "hi" }]);
   });
 
-  test("write_file to an existing path → overwrite with fingerprint", () => {
+  test("write_file to an existing path -> overwrite with fingerprint", () => {
     const { ops } = toVaultOperations(
       [call("write_file", { path: "a.md", content: "hi" })],
       probes({ "a.md": "file" }),
@@ -49,7 +49,7 @@ describe("toVaultOperations", () => {
   // The four assertions below are the four branches, and the kind is what proves which
   // one ran: they are named `move`/`trash` for the file branch and `moveFolder`/
   // `trashFolder` for the folder branch, and the fingerprint/snapshot payloads differ.
-  test("move on a note → move, capturing the source fingerprint", () => {
+  test("move on a note -> move, capturing the source fingerprint", () => {
     const { ops } = toVaultOperations(
       [call("move", { from: "a.md", to: "b.md" })],
       probes({ "a.md": "file" }),
@@ -57,7 +57,7 @@ describe("toVaultOperations", () => {
     expect(ops).toEqual([{ kind: "move", from: "a.md", to: "b.md", expect: FP }]);
   });
 
-  test("trash on a note → trash, capturing fingerprint and content snapshot", () => {
+  test("trash on a note -> trash, capturing fingerprint and content snapshot", () => {
     const { ops } = toVaultOperations(
       [call("trash", { path: "a.md" })],
       probes({ "a.md": "file" }, { "a.md": "body" }),
@@ -65,12 +65,12 @@ describe("toVaultOperations", () => {
     expect(ops).toEqual([{ kind: "trash", path: "a.md", expect: FP, snapshot: "body" }]);
   });
 
-  test("create_directory → createDir", () => {
+  test("create_directory -> createDir", () => {
     const { ops } = toVaultOperations([call("create_directory", { path: "Dir" })], probes());
     expect(ops).toEqual([{ kind: "createDir", path: "Dir" }]);
   });
 
-  test("move on a folder → moveFolder, no fingerprint (existence guard)", () => {
+  test("move on a folder -> moveFolder, no fingerprint (existence guard)", () => {
     const { ops, errors } = toVaultOperations(
       [call("move", { from: "Drafts/Act II", to: "Manuscript/Act II" })],
       probes({ "Drafts/Act II": "dir" }),
@@ -79,7 +79,7 @@ describe("toVaultOperations", () => {
     expect(ops).toEqual([{ kind: "moveFolder", from: "Drafts/Act II", to: "Manuscript/Act II" }]);
   });
 
-  test("trash on a folder → trashFolder, no snapshot (empty-only, inverse is createDir)", () => {
+  test("trash on a folder -> trashFolder, no snapshot (empty-only, inverse is createDir)", () => {
     const { ops, errors } = toVaultOperations(
       [call("trash", { path: "Drafts/Act II" })],
       probes({ "Drafts/Act II": "dir" }),
@@ -97,7 +97,7 @@ describe("toVaultOperations", () => {
     expect(asFolder.ops).toEqual([{ kind: "trashFolder", path: "X" }]);
   });
 
-  test("create_directory on an existing folder → flagged no-op, no error (idempotent)", () => {
+  test("create_directory on an existing folder -> flagged no-op, no error (idempotent)", () => {
     const { ops, satisfied, errors } = toVaultOperations(
       [call("create_directory", { path: "Dir" })],
       probes({ Dir: "dir" }),
@@ -134,7 +134,7 @@ describe("toVaultOperations", () => {
       occurrences: 3,
     };
 
-    test("one call → one composite replaceInVault op from the scan probe", () => {
+    test("one call -> one composite replaceInVault op from the scan probe", () => {
       const { ops, errors } = toVaultOperations(
         [call("replace_in_vault", { search: "old", replace: "new" }, "r1")],
         probes({}, {}, (id) => (id === "r1" ? scan : null)),
@@ -167,7 +167,7 @@ describe("toVaultOperations", () => {
       expect(ops[0]).toMatchObject({ caseSensitive: true, wholeWord: true });
     });
 
-    test("no matches (probe returns null) → no op, no error", () => {
+    test("no matches (probe returns null) -> no op, no error", () => {
       const { ops, errors } = toVaultOperations(
         [call("replace_in_vault", { search: "absent", replace: "x" })],
         probes({}, {}, () => null),

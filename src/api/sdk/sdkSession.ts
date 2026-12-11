@@ -39,7 +39,7 @@ import { ClaudeCodeProcessOwner } from "./claudeCodeSpawn";
  * registry can `resume` the session from `~/.claude` before falling back to a
  * synthetic rebuild. The three-rung recovery ladder is:
  *
- *   live reuse (warm process) → disk resume → synthetic rebuild (ADR-0016)
+ *   live reuse (warm process) -> disk resume -> synthetic rebuild (ADR-0016)
  *
  * The plugin transcript stays authoritative throughout: a live session is reused,
  * and a disk session resumed, only when {@link decideRecovery} confirms the live
@@ -202,7 +202,7 @@ export class SdkSession {
    * @param buildOptions builds the SDK `Options` given the session's abort
    *   controller (and, on a disk resume, the session id to load); called once at
    *   construction so model / system prompt / MCP server are baked for the session's
-   *   lifetime (config drift → new session). The third argument is the session's
+   *   lifetime (config drift -> new session). The third argument is the session's
    *   process owner, which the builder passes to the SDK as
    *   `spawnClaudeCodeProcess` so disposal has a bounded hard tier.
    * @param resumeSessionId when set, the session is `resume`d from that id on disk
@@ -256,7 +256,7 @@ export class SdkSession {
   /**
    * True when the session compacted its context to a summary mid-turn. The plugin
    * transcript stays authoritative, so the registry invalidates the session after
-   * the turn and the next turn cold-rebuilds (compaction → desync guard).
+   * the turn and the next turn cold-rebuilds (compaction -> desync guard).
    */
   get needsInvalidation(): boolean {
     return this.compacted;
@@ -301,7 +301,7 @@ export class SdkSession {
     // Abort preserves the session: `interrupt()` ends the current turn but keeps the
     // streaming-input query alive for reuse, unlike `abortController.abort()` which
     // kills the process. If the control request fails, fall back to a hard abort
-    // (→ the registry disposes the session and the next turn is cold).
+    // (-> the registry disposes the session and the next turn is cold).
     let interruptRequested = false;
     const onAbort = () => {
       interruptRequested = true;
@@ -558,7 +558,7 @@ export interface SessionTurnRequest {
 export class SdkSessionRegistry {
   private readonly sessions = new Map<string, SdkSession>();
   /**
-   * Disposal tombstones: conversation id → why its last session went away. Idle
+   * Disposal tombstones: conversation id -> why its last session went away. Idle
    * eviction and compaction *delete* the registry entry, so the next turn would
    * otherwise decide `no-session` and the badge would read a misleading "session
    * started". The tombstone lets {@link decideRecovery} attribute a rebuild to its

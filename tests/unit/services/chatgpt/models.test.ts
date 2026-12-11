@@ -62,6 +62,14 @@ describe("the account's discovery (C10)", () => {
     expect(h.rows.map((row) => row.modelId)).toEqual(["gpt-6.1-terra", "gpt-6-luna"]);
   });
 
+  it("reports a failed listing in the sign-in outcome, without failing the sign-in", async () => {
+    const h = await makeHarness();
+    h.onModels = () => ({ status: 401, json: { detail: "Unauthorized" } });
+    const outcome = await h.signInNew();
+    expect(outcome).toMatchObject({ ok: true, state: "ready", models: { ok: false } });
+    expect(h.account.state()).toBe("ready");
+  });
+
   it("keeps the held rows when the list cannot be read", async () => {
     const h = await makeHarness();
     await h.signInNew();

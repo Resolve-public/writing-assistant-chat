@@ -182,7 +182,7 @@ export const DEFAULT_MEMORIES: readonly Memory[] = [
 // A high backstop, not the primary spin control (D5): the per-turn identical-call
 // guard in the tool loop catches a model repeating the same call; the round cap
 // only stops genuinely unbounded multi-hop work. A budget of 5 was too small and
-// cut off legitimate read → read → edit chains, so it is raised well clear of them.
+// cut off legitimate read -> read -> edit chains, so it is raised well clear of them.
 // One unified budget now that the plan/chat/edit modes are gone (the old edit-only
 // cap keyed off the live document, which no longer exists).
 export const DEFAULT_MAX_TOOL_ROUNDS = 20;

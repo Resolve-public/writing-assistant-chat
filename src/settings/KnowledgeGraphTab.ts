@@ -468,8 +468,8 @@ function paintFolderCoverage(
         );
       }, "Failed to build the knowledge graph folder."));
     }
-    // isComplete → no button needed
-    // isExtracting + not this folder → no button (prevents concurrent builds)
+    // isComplete -> no button needed
+    // isExtracting + not this folder -> no button (prevents concurrent builds)
   }
 }
 

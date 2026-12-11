@@ -24,7 +24,7 @@ import {
   responsesStreamPacer,
 } from "./openAIResponsesStreamTranslator";
 import { parseToolArguments } from "./parsing";
-import { streamFetch } from "./streamingTransport";
+import { streamFetch, streamNode } from "./streamingTransport";
 
 /**
  * How a request authorizes. A key is synchronous, so a missing key fails before the
@@ -47,6 +47,12 @@ export interface ResponsesProfile {
   lookupFacts(modelId: string): OpenAIRequestFacts | null;
   /** The plan route refuses `max_output_tokens`, as it does sampling parameters. */
   acceptsMaxOutputTokens: boolean;
+  /**
+   * Send through Node's HTTP stack instead of the renderer's `fetch`. The plan route's
+   * admitted replies carry no `Access-Control-Allow-Origin`, so the renderer refuses to
+   * read them (measured in the app, 2026-12-11), though the API-key route's do.
+   */
+  bypassCors: boolean;
   parseModelList(payload: unknown): Array<{ id: string; name: string }> | null;
   /** Extra meaning for an error, applied after the generic OpenAI remedies. */
   decorateError?(error: unknown): unknown;
@@ -73,6 +79,7 @@ export function apiKeyResponsesProfile(
     },
     lookupFacts,
     acceptsMaxOutputTokens: true,
+    bypassCors: false,
     parseModelList: (payload) =>
       normalizeModelList(payload, "openai")?.map((m) => ({ id: m.id, name: m.displayName })) ??
       null,
@@ -91,6 +98,7 @@ export function chatGptPlanResponsesProfile(session: ChatGptSession): ResponsesP
     },
     lookupFacts: (modelId) => session.requestFacts(modelId),
     acceptsMaxOutputTokens: false,
+    bypassCors: true,
     parseModelList: (payload) =>
       parseChatGptModels(payload)?.map((m) => ({ id: m.modelId, name: m.name })) ?? null,
     decorateError: (error) =>
@@ -115,7 +123,7 @@ export class OpenAIResponsesClient implements ChatClient {
     const auth = this.profile.auth;
     const headers = auth.kind === "sync" ? auth.headers() : await auth.headers();
     const payload = await requestJson(
-      "GET", this.profile.baseUrl, "/models", false, undefined, signal, headers,
+      "GET", this.profile.baseUrl, "/models", this.profile.bypassCors, undefined, signal, headers,
     );
     const models = this.profile.parseModelList(payload);
     if (!models) throw new Error("OpenAI returned an unexpected model list response.");
@@ -182,7 +190,8 @@ export class OpenAIResponsesClient implements ChatClient {
     const transport = createLinkedAbort(attempt);
     const rawStream = (async function* () {
       const headers = await readHeaders();
-      yield* streamFetch(
+      const transportStream = profile.bypassCors ? streamNode : streamFetch;
+      yield* transportStream(
         `${profile.baseUrl}/responses`,
         body,
         transport.signal,

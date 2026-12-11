@@ -62,7 +62,7 @@ export function executeVaultOpTool(call: ToolCall, ctx: VaultOpContext): ToolRes
       const v = validateMove(call.arguments, resolve, configDir);
       if (!v.ok) return fail("move", v.error);
       const verb = v.args.isFolder ? "Move folder" : "Move";
-      return queued(`${verb} "${v.args.from}" → "${v.args.to}"`);
+      return queued(`${verb} "${v.args.from}" -> "${v.args.to}"`);
     }
     case "trash": {
       const v = validateTrash(call.arguments, resolve);
@@ -77,7 +77,7 @@ export function executeVaultOpTool(call: ToolCall, ctx: VaultOpContext): ToolRes
       const v = validateReplaceInVault(call.arguments);
       if (!v.ok) return fail("replace_in_vault", v.error);
       const scope = v.args.path ? ` in "${v.args.path}"` : "";
-      return queued(`Replace "${v.args.search}" → "${v.args.replace}"${scope}`);
+      return queued(`Replace "${v.args.search}" -> "${v.args.replace}"${scope}`);
     }
     default:
       return unknownVaultOpTool(call.name);
@@ -95,7 +95,7 @@ function unknownVaultOpTool(name: string): ToolResult {
 
 /**
  * Build the per-turn pending overlay from vault-op calls accumulated
- * in prior rounds, so a later round's `move A→B` sees an earlier round's
+ * in prior rounds, so a later round's `move A->B` sees an earlier round's
  * `write_file A`. Calls are converted progressively, each against the overlay
  * built from the ops before it, so dependent ops chain correctly.
  */

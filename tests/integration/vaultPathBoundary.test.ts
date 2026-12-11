@@ -228,7 +228,7 @@ describe("vault path-boundary, real-filesystem resolution (section 6.1)", () => 
     expect(filesOutsideVault()).toEqual([]); // validation never writes anything anyway.
   });
 
-  it("layers 2+3 (applyVaultOpBatch → applyOperation): never write an escaping op to disk", async () => {
+  it("layers 2+3 (applyVaultOpBatch -> applyOperation): never write an escaping op to disk", async () => {
     const app = makeRealFsApp(vaultRoot);
 
     for (const path of ESCAPING_PATHS) {

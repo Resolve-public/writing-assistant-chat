@@ -194,7 +194,7 @@ export function captureStepFields(
 /**
  * Discovery-class tools whose *results* are pointers the args don't already carry
  * (ADR-0016): the rebuilt model can re-ground any pointer in one cheap call, so replay
- * stays pointers rather than chunk content. The path→content tool (`read`, on either
+ * stays pointers rather than chunk content. The path->content tool (`read`, on either
  * pathway) and listing tools (`list_directory`) get no digest, their args are the
  * pointer, or the view is re-derivable.
  *

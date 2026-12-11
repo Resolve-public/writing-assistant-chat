@@ -127,7 +127,7 @@ const KIND_PRIORITY: Record<VaultOperation["kind"], number> = {
 };
 
 /**
- * Deterministic dependency order: createDir → create/overwrite → move →
+ * Deterministic dependency order: createDir -> create/overwrite -> move ->
  * trash, with explicit edges where one op's path is under another's created
  * folder, or a move's source is a freshly created/overwritten file. A small
  * topological sort (Kahn's) with a (priority, index) tiebreak for determinism.

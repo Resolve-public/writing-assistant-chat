@@ -230,7 +230,7 @@ export class ContextPickerPopover {
     // Focus after the element lands in the DOM
     window.setTimeout(() => input.focus(), 0);
 
-    // Escape → close the popover entirely
+    // Escape -> close the popover entirely
     input.addEventListener("keydown", (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();

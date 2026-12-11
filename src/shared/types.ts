@@ -247,7 +247,7 @@ export interface Memory {
 
 /**
  * Why the Claude Code live session cold-rebuilt instead of reusing the held
- * process for a turn. Attributed to a single change so a baseline plan→chat→edit session
+ * process for a turn. Attributed to a single change so a baseline plan->chat->edit session
  * shows which lever drove each rebuild. `reused` is the absence of a reason; the
  * first turn of a conversation is `no-session`, an expected cold mint, not a
  * regression.
@@ -1350,7 +1350,7 @@ export interface PluginSettings {
   /** Per-provider custom model ids, the cloud cards' escape hatch. */
   customModels: Partial<Record<ProviderOption, CustomModelEntry[]>>;
   /**
-   * Legacy synthetic profile id → composed `provider:modelId` key. Written
+   * Legacy synthetic profile id -> composed `provider:modelId` key. Written
    * once by the migration that retired the model-profile arrays, and consulted
    * by the resolve helpers so conversation files saved before the migration
    * still resolve their model without being rewritten on disk.

@@ -20,7 +20,7 @@ describe("ModelAvailabilityService.getReasoningCapability", () => {
     expect(svc.getReasoningCapability("opus")).toEqual({
       allowedOptions: ["low", "medium", "high", "xhigh", "max"],
     });
-    // Empty list = known no-effort model → capability object with no options,
+    // Empty list = known no-effort model -> capability object with no options,
     // which resolves to an empty level set (pill hidden), not the fallback.
     expect(svc.getReasoningCapability("haiku")).toEqual({ allowedOptions: [] });
   });

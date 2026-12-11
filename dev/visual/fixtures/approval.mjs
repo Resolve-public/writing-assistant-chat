@@ -313,8 +313,8 @@ export const replaceRequest = {
   id: "approval-replace",
   channel: "vault-op",
   summary:
-    'Replace "the Silver Age" → "the Golden Age" in 34 notes (211 matches)',
-  detail: '"the Silver Age" → "the Golden Age"',
+    'Replace "the Silver Age" -> "the Golden Age" in 34 notes (211 matches)',
+  detail: '"the Silver Age" -> "the Golden Age"',
   choice: "approve-session",
 };
 
