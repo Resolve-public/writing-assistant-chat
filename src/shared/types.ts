@@ -96,7 +96,7 @@ export interface Message {
   tool_calls?: Array<{ id: string; type: "function"; function: { name: string; arguments: string } }>;
 }
 
-export type ProviderOption = "lmstudio" | "openai" | "anthropic" | "claudecode";
+export type ProviderOption = "lmstudio" | "openai" | "anthropic" | "claudecode" | "chatgpt";
 
 /** Which selector a model belongs to: chat completions or embedding/RAG. */
 export type ModelRole = "completion" | "embedding";
@@ -134,8 +134,9 @@ export interface CompletionModel {
    */
   sampling?: boolean;
   /**
-   * OpenAI only, from the catalog: the effort values the model accepts, in ladder order and
-   * in the API's own vocabulary. Absent means none known, so no level is offered or sent.
+   * OpenAI and ChatGPT only, from the catalog or the plan's discovery: the effort values the
+   * model accepts, in ladder order and in the API's own vocabulary. Absent means none known,
+   * so no level is offered or sent.
    */
   reasoningEfforts?: ApiReasoningEffort[];
 }
@@ -197,6 +198,19 @@ export interface CustomModelEntry {
 export interface LmStudioModelCache {
   completion: CompletionModel[];
   embedding: EmbeddingModel[];
+  /** Unix epoch ms of the last successful discovery; null = never discovered. */
+  discoveredAt: number | null;
+}
+
+/**
+ * Last-seen ChatGPT plan model list, the `chatgpt` provider's whole catalog (RFC-0019
+ * decision 13). Unlike LM Studio's cache, rows keep the capabilities discovery reported
+ * (context window, vision, reasoning efforts): the plan's models differ from the API
+ * catalog under the same ids (RFC-0019 gate 2), so no other source describes them. Every
+ * discovery replaces them.
+ */
+export interface ChatGptModelCache {
+  completion: CompletionModel[];
   /** Unix epoch ms of the last successful discovery; null = never discovered. */
   discoveredAt: number | null;
 }
@@ -532,7 +546,11 @@ export type AnthropicReplayCapsule = {
  * `model` is the model that produced them, for diagnosis.
  */
 export type OpenAIReplayCapsule = {
-  provider: "openai";
+  /**
+   * Who produced it. A capsule replays only to its producer: the API-key and plan account
+   * contexts differ.
+   */
+  provider: "openai" | "chatgpt";
   version: 1;
   model: string;
   reasoningItems: Array<{ position: number; item: OpenAIReasoningItem }>;
@@ -1201,11 +1219,23 @@ export interface ClaudeCodeProviderSettings {
   claudePath: string;
 }
 
+/**
+ * `credentialSecretId` is the id of the ChatGPT token secret when signed in, `""` when
+ * not (RFC-0019 decision 24). Like `apiKeySecretId` it is a linkage, never a credential:
+ * the tokens live only in Obsidian's secret storage, and a synced vault carries the id
+ * without the secret, which reads as "sign in on this device".
+ */
+export interface ChatGptProviderSettings {
+  enabled: boolean;
+  credentialSecretId: string;
+}
+
 export interface ProviderSettingsMap {
   lmstudio: LMStudioProviderSettings;
   anthropic: AnthropicProviderSettings;
   openai: OpenAIProviderSettings;
   claudecode: ClaudeCodeProviderSettings;
+  chatgpt: ChatGptProviderSettings;
 }
 
 /** RAG-specific settings. */
@@ -1315,6 +1345,8 @@ export interface PluginSettings {
   maxContextChars: number;
   /** Last-seen LM Studio discovery snapshot (see {@link LmStudioModelCache}). */
   lmStudioModelCache: LmStudioModelCache;
+  /** Last-seen ChatGPT plan model list (see {@link ChatGptModelCache}). */
+  chatGptModelCache: ChatGptModelCache;
   /** Per-provider custom model ids, the cloud cards' escape hatch. */
   customModels: Partial<Record<ProviderOption, CustomModelEntry[]>>;
   /**

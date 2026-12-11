@@ -1,4 +1,4 @@
-import type { ReasoningLevel } from "./types";
+import type { ApiReasoningEffort, ReasoningLevel } from "./types";
 
 /**
  * Shared vocabulary helpers for {@link ReasoningLevel}. Kept in `shared/` (no
@@ -70,4 +70,19 @@ export function isFlagSettableEffort(
   level: ReasoningLevel | null,
 ): level is FlagSettableEffort {
   return isEffortLevel(level) && level !== "max";
+}
+
+/** {@link ApiReasoningEffort} in ladder order, for validating efforts read off the wire or disk. */
+const API_REASONING_EFFORTS: readonly ApiReasoningEffort[] = [
+  "none",
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+];
+
+export function isApiReasoningEffort(value: unknown): value is ApiReasoningEffort {
+  return API_REASONING_EFFORTS.includes(value as ApiReasoningEffort);
 }

@@ -360,6 +360,19 @@ describe("Phase 6 replay fidelity lowering", () => {
       expect(project([withCapsule(OPENAI)], "lmstudio").turns[0].providerReplayCapsule)
         .toBeUndefined();
     });
+
+    // ChatGPT plan provider, N3: both providers speak Responses, but a capsule's encrypted
+    // reasoning belongs to the account context that produced it.
+    it("keeps a ChatGPT plan capsule and an API-key capsule apart", () => {
+      const PLAN: ProviderReplayCapsule = { ...OPENAI, provider: "chatgpt" };
+      expect(project([withCapsule(PLAN)], "chatgpt").turns[0].providerReplayCapsule)
+        .toEqual(PLAN);
+      expect(project([withCapsule(PLAN)], "chatgpt").replayEvidence.tier).toBe("structural");
+      expect(project([withCapsule(PLAN)], "openai").turns[0].providerReplayCapsule)
+        .toBeUndefined();
+      expect(project([withCapsule(OPENAI)], "chatgpt").turns[0].providerReplayCapsule)
+        .toBeUndefined();
+    });
   });
 
   it("keeps legacy direct history byte-compatible and textual", () => {

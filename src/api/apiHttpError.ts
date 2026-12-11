@@ -22,8 +22,8 @@ const RAW_BODY_LIMIT = 200;
 
 /**
  * Builds the error for a failed response from its status and body text. Reads OpenAI's
- * `{ error: { message, code, param, type } }` and the bare `{ error: "..." }` form; any
- * other short body is appended as it is.
+ * `{ error: { message, code, param, type } }`, the bare `{ error: "..." }` form and the
+ * plan route's `{ detail: "..." }`; any other short body is appended as it is.
  */
 export function apiHttpErrorFromBody(status: number, bodyText: string): ApiHttpError {
   const prefix = `HTTP ${status}`;
@@ -37,6 +37,12 @@ export function apiHttpErrorFromBody(status: number, bodyText: string): ApiHttpE
   }
   const error = (parsed as { error?: unknown } | null)?.error;
   if (typeof error === "string") return new ApiHttpError(status, `${prefix}: ${error}`);
+  // The ChatGPT plan route admits or refuses a request before Responses starts, with a
+  // `{ "detail": "..." }` body: diagnostic text, not a code (Sign in with ChatGPT docs).
+  const detail = (parsed as { detail?: unknown } | null)?.detail;
+  if (error === undefined && typeof detail === "string" && detail.length > 0) {
+    return new ApiHttpError(status, `${prefix}: ${detail}`);
+  }
   if (typeof error !== "object" || error === null) return new ApiHttpError(status, prefix);
   const fields = error as Record<string, unknown>;
   const text = (key: string) => (typeof fields[key] === "string" ? fields[key] : null);

@@ -134,11 +134,48 @@ const claudecode: ProviderDescriptor = {
   requiresBaseUrl: false,
 };
 
+/**
+ * The user's ChatGPT plan through OpenAI's Sign in with ChatGPT route (RFC-0019,
+ * ADR-0042's Responses client with the plan profile). The route exists only on the API
+ * host, so the address is fixed.
+ */
+const chatgpt: ProviderDescriptor = {
+  id: "chatgpt",
+  label: "ChatGPT",
+  kind: "cloud",
+  billing: { model: "subscription", label: "ChatGPT plan" },
+  authType: "oauth",
+  defaultContextStrategy: "on-change",
+  // The plan route refuses `temperature`, `top_p` and `max_output_tokens` (the Sign in with
+  // ChatGPT docs).
+  supportedParams: {
+    temperature: false,
+    maxTokens: false,
+    topP: false,
+    topK: false,
+    minP: false,
+    repeatPenalty: false,
+  },
+  // Levels resolve per model from the discovered rows (reasoningLevels.ts).
+  reasoningLevels: [],
+  supportsModelDiscovery: true,
+  supportsToolUse: true,
+  turnCapabilities: {
+    captureOrder: "exact",
+    toolCorrelation: "provider_id",
+    coldReplay: "structural",
+    nativeResume: false,
+  },
+  defaultBaseUrl: null,
+  requiresBaseUrl: false,
+};
+
 export const PROVIDER_DESCRIPTORS: Record<ProviderOption, ProviderDescriptor> = {
   lmstudio,
   anthropic,
   openai,
   claudecode,
+  chatgpt,
 };
 
 /**
@@ -208,4 +245,5 @@ export const PROVIDER_ICONS: Record<ProviderOption, string> = {
   anthropic: "lmsa-brand-anthropic",
   openai: "lmsa-brand-openai",
   claudecode: "lmsa-brand-claudecode",
+  chatgpt: "lmsa-brand-chatgpt",
 };

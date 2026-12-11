@@ -1,11 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
+  CHATGPT_SECRET_IDS,
   SecretStorageCredentialStore,
   hasLinkedCredential,
   SECRET_IDS,
+  type CredentialedProvider,
   type KeyedProvider,
   type SecretWriter,
 } from "../../../src/providers/credentials";
+import { makeHarness } from "../services/chatgpt/fakeOpenAI";
 import type { PluginSettings, ProviderSettingsMap } from "../../../src/shared/types";
 
 /** A fake secret store, standing in for `app.secretStorage`. */
@@ -33,6 +36,7 @@ function settingsWith(ids: { anthropic?: string; openai?: string } = {}): Provid
       baseUrl: "https://api.openai.com/v1",
     },
     claudecode: { enabled: false, claudePath: "" },
+    chatgpt: { enabled: false, credentialSecretId: "" },
   };
 }
 
@@ -44,7 +48,7 @@ function settingsWith(ids: { anthropic?: string; openai?: string } = {}): Provid
  */
 describe("secret ids", () => {
   it("satisfies Obsidian's id rules", () => {
-    for (const id of Object.values(SECRET_IDS)) {
+    for (const id of [...Object.values(SECRET_IDS), ...Object.values(CHATGPT_SECRET_IDS)]) {
       expect(id).toMatch(/^[a-z0-9-]+$/);
       expect(id.length).toBeLessThanOrEqual(64);
     }
@@ -230,5 +234,45 @@ describe("hasLinkedCredential (what enablement gates on)", () => {
     expect(hasLinkedCredential({ apiKeySecretId: "", apiKey: "" })).toBe(false);
     expect(hasLinkedCredential({})).toBe(false);
     expect(hasLinkedCredential(undefined)).toBe(false);
+  });
+});
+
+/**
+ * Stage 2 step 6 of the ChatGPT plan provider plan: for every provider whose credential
+ * the plugin holds, the store's state is "ok" exactly when a request would get a
+ * credential. A key resolves synchronously; the plan's bearer is awaited.
+ */
+describe("state() mirrors request-time resolution for every credentialed provider", () => {
+  it("agrees in every state each provider can be in", async () => {
+    const h = await makeHarness();
+    const secrets = fakeSecrets({ [SECRET_IDS.openai]: "sk-real" });
+    let ids: { anthropic?: string; openai?: string } = {};
+    const store = new SecretStorageCredentialStore(
+      secrets,
+      () => settingsWith(ids),
+      undefined,
+      h.account,
+    );
+    const resolves = async (provider: CredentialedProvider): Promise<boolean> =>
+      provider === "chatgpt"
+        ? store.chatGpt().bearer().then(() => true, () => false)
+        : store.resolve(provider) !== null;
+    const check = async () => {
+      for (const provider of ["anthropic", "openai", "chatgpt"] as const) {
+        expect({ provider, ok: store.state(provider) === "ok" }).toEqual({
+          provider,
+          ok: await resolves(provider),
+        });
+      }
+    };
+
+    await check();
+    ids = { anthropic: SECRET_IDS.anthropic, openai: SECRET_IDS.openai };
+    await check();
+    await h.signInNew();
+    await check();
+    expect(store.state("chatgpt")).toBe("ok");
+    await h.account.signOut();
+    await check();
   });
 });

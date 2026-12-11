@@ -7,7 +7,7 @@
  * degrade to "sign in again", not throw.
  */
 
-/** Who this vault is to OpenAI. Survives sign-out and Remove access (P12). */
+/** Who this vault is to OpenAI. Survives sign-out and Remove access (RFC-0019 gate 2). */
 export interface ChatGptRegistration {
   /** `urn:uuid:` UUIDv4, generated once before the first sign-in. */
   hostId: string;
@@ -24,7 +24,7 @@ export interface ChatGptTokens {
   idToken: string;
   /** Epoch ms after which the access token is refused. */
   expiresAt: number;
-  /** Epoch ms after which a request refreshes first (`earliest_refresh_at`, P4). */
+  /** Epoch ms after which a request refreshes first (`earliest_refresh_at`, RFC-0019 gate 2). */
   refreshAfter: number;
   /** Scopes the token response granted. */
   scopes: string[];
@@ -33,7 +33,7 @@ export interface ChatGptTokens {
   name: string | null;
 }
 
-/** The scope that lets requests bill the user's ChatGPT plan (SIWC 2215). */
+/** The scope that lets requests bill the user's ChatGPT plan (Sign in with ChatGPT docs). */
 export const PLAN_SCOPE = "chatgpt.tokens.use.direct";
 
 export function newRegistration(uuid: string): ChatGptRegistration {

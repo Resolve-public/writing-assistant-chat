@@ -19,6 +19,7 @@
  */
 
 import type { PluginSettings, ProviderSettingsMap } from "../shared/types";
+import type { OpenAIRequestFacts } from "./catalog";
 
 /** The providers that authenticate with a credential we hold. */
 export type KeyedProvider = "anthropic" | "openai";
@@ -37,11 +38,35 @@ export type CredentialState = "ok" | "unlinked" | "missing";
 /** Resolves a credential at the moment of use, or null when there is none. */
 export type CredentialResolver = () => string | null;
 
+/**
+ * The ChatGPT account as a request sees it (RFC-0019 decision 16). The account signs in
+ * and refreshes; a request only asks for a bearer at the moment it is sent, which may
+ * refresh first, so unlike a key it is async.
+ */
+export interface ChatGptSession {
+  /** Mirrors whether {@link bearer} can produce a token without the user signing in. */
+  credentialState(): CredentialState;
+  /** The access token, refreshed first when due. Rejects with an actionable message. */
+  bearer(): Promise<string>;
+  /** Request facts for a plan model, from its discovered row; null for an unknown id. */
+  requestFacts(modelId: string): OpenAIRequestFacts | null;
+  /** A request was refused as unauthorised: the token set is unusable. */
+  markAccessRemoved(): Promise<void>;
+}
+
+/** The providers whose credential the plugin holds: a linked key, or a signed-in account. */
+export type CredentialedProvider = KeyedProvider | "chatgpt";
+
 export interface CredentialStore {
   /** The credential, or null when nothing is linked or the linked secret is gone. */
   resolve(provider: KeyedProvider): string | null;
-  /** Why resolve() would return null. For the Providers tab; nothing else may branch on it. */
-  state(provider: KeyedProvider): CredentialState;
+  /**
+   * Why a request would have no credential. For the Providers tab; nothing else may branch
+   * on it.
+   */
+  state(provider: CredentialedProvider): CredentialState;
+  /** The ChatGPT account, a sibling of the keys rather than one of them. */
+  chatGpt(): ChatGptSession;
   /**
    * Retire a provider's legacy plaintext, if any, now that a linked secret resolves on its own.
    * Returns whether anything was retired. The next save then writes no plaintext.
@@ -64,11 +89,28 @@ export interface CredentialStore {
  * therefore never checks, and every request does.
  */
 export class MissingCredentialError extends Error {
-  constructor(providerLabel: string) {
-    super(`${providerLabel} API key not configured. Add your key in Settings → Providers.`);
+  constructor(
+    providerLabel: string,
+    remedy = `${providerLabel} API key not configured. Add your key in Settings → Providers.`,
+  ) {
+    super(remedy);
     this.name = "MissingCredentialError";
   }
 }
+
+/** The session a store holds when no ChatGPT account is wired in: signed out. */
+export const SIGNED_OUT_CHATGPT: ChatGptSession = {
+  credentialState: () => "unlinked",
+  bearer: () =>
+    Promise.reject(
+      new MissingCredentialError(
+        "ChatGPT",
+        "Not signed in to ChatGPT. Sign in with ChatGPT in Settings → Providers.",
+      ),
+    ),
+  requestFacts: () => null,
+  markAccessRemoved: () => Promise.resolve(),
+};
 
 /**
  * Secret ids, derived from the plugin id in `manifest.json`, which is permanent
@@ -136,6 +178,7 @@ export class SecretStorageCredentialStore implements CredentialStore {
     private readonly secrets: SecretWriter,
     private readonly getProviderSettings: () => ProviderSettingsMap,
     retainedLegacyKeys?: ReadonlyMap<KeyedProvider, string>,
+    private readonly chatGptSession: ChatGptSession = SIGNED_OUT_CHATGPT,
   ) {
     if (retainedLegacyKeys) {
       for (const [provider, key] of retainedLegacyKeys) this.legacyOverlay.set(provider, key);
@@ -156,7 +199,8 @@ export class SecretStorageCredentialStore implements CredentialStore {
    * resolves is "ok", including a dangling id whose provider still works through the
    * overlay.
    */
-  state(provider: KeyedProvider): CredentialState {
+  state(provider: CredentialedProvider): CredentialState {
+    if (provider === "chatgpt") return this.chatGptSession.credentialState();
     const id = this.getProviderSettings()[provider].apiKeySecretId;
     if (id.length === 0) {
       return this.legacyOverlay.has(provider) ? "ok" : "unlinked";
@@ -172,6 +216,10 @@ export class SecretStorageCredentialStore implements CredentialStore {
    * Without this the plaintext would be re-attached on every save until the next launch, and the
    * card would keep reporting a problem the user has already fixed.
    */
+  chatGpt(): ChatGptSession {
+    return this.chatGptSession;
+  }
+
   retireLegacyKeyIfLinked(provider: KeyedProvider): boolean {
     const id = this.getProviderSettings()[provider].apiKeySecretId;
     if (id.length === 0 || !this.secrets.getSecret(id)) return false;

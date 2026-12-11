@@ -36,6 +36,9 @@ export function resolveReasoningLevels(
   model: CompletionModel,
   discovery?: ReasoningDiscovery,
 ): ReasoningLevel[] {
+  // The plan's rows are its only description, and its slugs equal the API catalog's, so a
+  // capability keyed by bare model id could belong to another provider: read the row.
+  if (model.provider === "chatgpt") return openaiCatalogLevels(model);
   const discovered = discovery?.getReasoningCapability(model.modelId);
   if (discovered) return discovered.allowedOptions;
   if (model.provider === "anthropic") return anthropicCatalogLevels(model.modelId);
@@ -54,13 +57,12 @@ const OPENAI_EFFORT_LEVELS: Partial<Record<ApiReasoningEffort, ReasoningLevel>> 
 };
 
 /**
- * The provider-specific per-model layer for OpenAI (ADR-0017): the catalog entry's effort
- * list, read through the Responses builder's own accessor
+ * The provider-specific per-model layer for OpenAI and the ChatGPT plan (ADR-0017): the catalog
+ * entry's or the discovered row's effort list, read through the Responses builder's own accessor
  * ({@link ../api/buildResponsesPayload.responsesReasoningEfforts}), so the levels offered are
- * exactly the levels whose effort gets sent. A model with no list, or none in the catalog,
- * offers nothing and is sent no effort. On a custom base URL the provider speaks Chat
- * Completions, which takes no `max`; that builder drops it, so Max there runs at the model's
- * default.
+ * exactly the levels whose effort gets sent. A model with no list, or none in the catalog, offers
+ * nothing and is sent no effort. On a custom base URL the provider speaks Chat Completions, which
+ * takes no `max`; that builder drops it, so Max there runs at the model's default.
  */
 function openaiCatalogLevels(model: CompletionModel): ReasoningLevel[] {
   const efforts = responsesReasoningEfforts({

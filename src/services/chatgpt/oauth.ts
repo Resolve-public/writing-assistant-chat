@@ -1,8 +1,8 @@
 /**
  * The protocol half of Sign in with ChatGPT, as pure functions: what to send, and
  * what a reply means. No network and no state here; {@link ./ChatGptAccount} runs the
- * flow. Every rule cites the gate 2 measurement (P1 to P14, the plan's section 0) or
- * the vendored docs (SIWC with a line number) it rests on.
+ * flow. Every rule rests on RFC-0019's gate 2 measurements or on OpenAI's Sign in with
+ * ChatGPT docs, vendored beside the RFC.
  */
 
 import { bytesToBase64url } from "./idToken";
@@ -10,7 +10,7 @@ import type { ChatGptTokens } from "./records";
 
 export const ISSUER = "https://auth.openai.com";
 export const DISCOVERY_URL = `${ISSUER}/.well-known/openid-configuration`;
-/** The plan route exists only on the API host, and tokens are minted for it (P5). */
+/** The plan route exists only on the API host, and tokens are minted for it (RFC-0019 gate 2). */
 export const RESOURCE = "https://api.openai.com/v1";
 export const AGENT_NAME = "Writing Assistant Chat";
 export const SCOPES = [
@@ -26,7 +26,7 @@ export const FIRST_REGISTRATION_PORT = 1455;
 export const CALLBACK_PATH = "/auth/callback";
 export const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
-/** Refresh codes that mean the token set is unusable (SIWC 2256). */
+/** Refresh codes that mean the token set is unusable (Sign in with ChatGPT docs). */
 const TERMINAL_REFRESH_CODES = new Set([
   "invalid_grant",
   "invalid_refresh_token",
@@ -44,7 +44,7 @@ export interface DiscoveryDocument {
   jwksUri: string;
 }
 
-/** The endpoints from OpenID discovery (P6), or null when the document is not usable. */
+/** The endpoints from OpenID discovery (RFC-0019 gate 2), or null when it is not usable. */
 export function parseDiscovery(json: unknown): DiscoveryDocument | null {
   if (typeof json !== "object" || json === null) return null;
   const doc = json as Record<string, unknown>;
@@ -98,7 +98,7 @@ export interface AuthorizeRequest {
 }
 
 /**
- * The authorize URL (P1). A URL carrying `id_token_hint` holds a credential, so no
+ * The authorize URL (RFC-0019 gate 2). A URL carrying `id_token_hint` holds a credential, so no
  * caller may log it.
  */
 export function buildAuthorizeUrl(request: AuthorizeRequest): string {
@@ -127,8 +127,9 @@ export type CallbackResult =
   | { kind: "rejected"; reason: string };
 
 /**
- * What the browser's callback means (P2; SIWC 2661). Order matters: `state` first, so
- * nothing from a forged callback is acted on, then `iss`, then the error, then the
+ * What the browser's callback means (RFC-0019 gate 2; Sign in with ChatGPT docs). Order
+ * matters: `state` first, so nothing from a forged callback is acted on, then `iss`, then
+ * the error, then the
  * client id. `iss` is not in the docs; gate 2 saw it on every callback, so a mismatch
  * is refused and an absence is tolerated.
  */
@@ -163,13 +164,13 @@ export function readCallback(
   return { kind: "code", code, clientId: returned };
 }
 
-/** The fields of a token response gate 2 measured (P3, P4), or null when unusable. */
+/** The fields of a token response gate 2 measured (RFC-0019 gate 2), or null when unusable. */
 export interface TokenResponse {
   accessToken: string;
   refreshToken: string | null;
   idToken: string | null;
   expiresInSeconds: number;
-  /** Unix seconds (P4), null when absent. */
+  /** Unix seconds (RFC-0019 gate 2), null when absent. */
   earliestRefreshAt: number | null;
   scopes: string[] | null;
 }
@@ -194,7 +195,7 @@ export function parseTokenResponse(json: unknown): TokenResponse | null {
 
 /**
  * When a request should refresh first: `earliest_refresh_at` when the server sent it,
- * else five minutes before expiry, which is what it measured as (P4: `expires_in`
+ * else five minutes before expiry, which is what it measured as (RFC-0019 gate 2: `expires_in`
  * minus 360 s). Never later than expiry.
  */
 export function refreshAfter(response: TokenResponse, receivedAt: number): number {
@@ -226,7 +227,7 @@ export function rotateTokens(
   };
 }
 
-/** The OAuth error code of a token-endpoint reply, `{ error: "code" }` (P13). */
+/** The OAuth error code of a token-endpoint reply, `{ error: "code" }` (RFC-0019 gate 2). */
 export function oauthErrorCode(json: unknown): string | null {
   if (typeof json !== "object" || json === null) return null;
   const error = (json as { error?: unknown }).error;

@@ -15,6 +15,7 @@
 import type {
   BenchmarkHistoryEntry,
   BenchmarkSettings,
+  ChatGptModelCache,
   ChatHistory,
   CompletionModel,
   CustomCommand,
@@ -56,7 +57,7 @@ import {
   normalizeMemoryName,
 } from "../memory/validation";
 import { DEFAULT_VAULT_OP_POLICY, type Gate, type VaultOpPolicy } from "../vault-ops/gateway";
-import { isReasoningLevel } from "../shared/reasoning";
+import { isApiReasoningEffort, isReasoningLevel } from "../shared/reasoning";
 import { PROVIDER_DESCRIPTORS, gatesOnCredential } from "../providers/descriptors";
 import { hasLinkedCredential } from "../providers/credentials";
 import { getCatalogEntries } from "../providers/catalog";
@@ -233,6 +234,9 @@ export function normalizeProviderSettingsMap(
   const openaiSecretId = typeof saved?.openai?.apiKeySecretId === "string"
     ? saved.openai.apiKeySecretId
     : defaults.openai.apiKeySecretId;
+  const chatgptSecretId = typeof saved?.chatgpt?.credentialSecretId === "string"
+    ? saved.chatgpt.credentialSecretId
+    : defaults.chatgpt.credentialSecretId;
   return {
     lmstudio: {
       enabled: deriveEnabled(saved?.lmstudio?.enabled, "lmstudio", true, disclaimerAccepted),
@@ -271,6 +275,15 @@ export function normalizeProviderSettingsMap(
       claudePath: typeof saved?.claudecode?.claudePath === "string"
         ? saved.claudecode.claudePath
         : defaults.claudecode.claudePath,
+    },
+    chatgpt: {
+      enabled: deriveEnabled(
+        saved?.chatgpt?.enabled,
+        "chatgpt",
+        chatgptSecretId.length > 0,
+        disclaimerAccepted,
+      ),
+      credentialSecretId: chatgptSecretId,
     },
   };
 }
@@ -410,11 +423,16 @@ function readLegacyModelRows(
 }
 
 /**
- * Cache rows are identity + display name only; capability fields are
- * deliberately stripped so a stale snapshot can never shadow live discovery
- * (the runtime falls back to the availability map when a row field is absent).
+ * Cache rows keep identity and display name, plus whatever `capabilities` reads off the
+ * saved row. LM Studio's rows read none: a stale snapshot must never shadow its live
+ * discovery (the runtime falls back to the availability map when a row field is absent).
+ * ChatGPT's rows keep theirs, because no other source describes the plan's models.
  */
-function normalizeCacheRows<T extends CompletionModel | EmbeddingModel>(raw: unknown): T[] {
+function normalizeCacheRows<T extends CompletionModel | EmbeddingModel>(
+  raw: unknown,
+  provider: ProviderOption,
+  capabilities: (row: Record<string, unknown>) => Partial<CompletionModel> = () => ({}),
+): T[] {
   if (!Array.isArray(raw)) return [];
   const rows: T[] = [];
   const seen = new Set<string>();
@@ -422,14 +440,15 @@ function normalizeCacheRows<T extends CompletionModel | EmbeddingModel>(raw: unk
     if (typeof entry !== "object" || entry === null) continue;
     const row = entry as Record<string, unknown>;
     if (typeof row.modelId !== "string" || row.modelId.length === 0) continue;
-    const id = modelKey("lmstudio", row.modelId);
+    const id = modelKey(provider, row.modelId);
     if (seen.has(id)) continue;
     seen.add(id);
     rows.push({
       id,
       name: typeof row.name === "string" && row.name.length > 0 ? row.name : row.modelId,
       modelId: row.modelId,
-      provider: "lmstudio",
+      provider,
+      ...capabilities(row),
     } as T);
   }
   return rows;
@@ -444,8 +463,8 @@ function normalizeLmStudioModelCache(
   if (typeof raw === "object" && raw !== null) {
     const cache = raw as Record<string, unknown>;
     return {
-      completion: normalizeCacheRows<CompletionModel>(cache.completion),
-      embedding: normalizeCacheRows<EmbeddingModel>(cache.embedding),
+      completion: normalizeCacheRows<CompletionModel>(cache.completion, "lmstudio"),
+      embedding: normalizeCacheRows<EmbeddingModel>(cache.embedding, "lmstudio"),
       discoveredAt: typeof cache.discoveredAt === "number" ? cache.discoveredAt : null,
     };
   }
@@ -454,11 +473,41 @@ function normalizeLmStudioModelCache(
   return {
     completion: normalizeCacheRows<CompletionModel>(
       legacyCompletion.filter((row) => row.provider === "lmstudio"),
+      "lmstudio",
     ),
     embedding: normalizeCacheRows<EmbeddingModel>(
       legacyEmbedding.filter((row) => row.provider === "lmstudio"),
+      "lmstudio",
     ),
     discoveredAt: null,
+  };
+}
+
+function normalizeChatGptModelCache(data: LegacyPersistedSettings | null): ChatGptModelCache {
+  const raw: unknown = data?.chatGptModelCache;
+  if (typeof raw !== "object" || raw === null) return { completion: [], discoveredAt: null };
+  const cache = raw as Record<string, unknown>;
+  return {
+    completion: normalizeCacheRows<CompletionModel>(
+      cache.completion,
+      "chatgpt",
+      chatGptRowCapabilities,
+    ),
+    discoveredAt: typeof cache.discoveredAt === "number" ? cache.discoveredAt : null,
+  };
+}
+
+/** The capabilities a ChatGPT row keeps, each dropped when its saved value is malformed. */
+function chatGptRowCapabilities(row: Record<string, unknown>): Partial<CompletionModel> {
+  const efforts = Array.isArray(row.reasoningEfforts)
+    ? row.reasoningEfforts.filter(isApiReasoningEffort)
+    : [];
+  return {
+    ...(typeof row.contextWindowSize === "number" && row.contextWindowSize > 0
+      ? { contextWindowSize: row.contextWindowSize }
+      : {}),
+    ...(typeof row.vision === "boolean" ? { vision: row.vision } : {}),
+    ...(efforts.length > 0 ? { reasoningEfforts: efforts } : {}),
   };
 }
 
@@ -650,6 +699,7 @@ export function normalizePluginSettings(data: Partial<PluginSettings> | null): P
   const legacyEmbedding = readLegacyModelRows(data, "embeddingModels");
 
   const lmStudioModelCache = normalizeLmStudioModelCache(data, legacyCompletion, legacyEmbedding);
+  const chatGptModelCache = normalizeChatGptModelCache(data);
   const customModels = normalizeCustomModels(data, legacyCompletion, legacyEmbedding);
   const modelIdAliases = normalizeModelIdAliases(data, legacyCompletion, legacyEmbedding);
 
@@ -701,6 +751,7 @@ export function normalizePluginSettings(data: Partial<PluginSettings> | null): P
         ? data.maxContextChars
         : DEFAULT_SETTINGS.maxContextChars,
     lmStudioModelCache,
+    chatGptModelCache,
     customModels,
     modelIdAliases,
     commands,

@@ -7,6 +7,7 @@ import type {
   ProviderOption,
 } from "../shared/types";
 import { PROVIDER_OPTIONS, modelKey } from "../shared/modelKeys";
+import { assertNever } from "../utils";
 import { getCatalogCompletionModels, getCatalogEmbeddingModels } from "./catalog";
 
 /**
@@ -19,9 +20,47 @@ import { getCatalogCompletionModels, getCatalogEmbeddingModels } from "./catalog
  * disabled provider's models leak into selection.
  *
  * One source of truth per fact: cloud catalogs ship in code (providers/catalog),
- * local models live in LM Studio (cached last-seen in settings), enablement
- * lives in `providerSettings`.
+ * local models live in LM Studio and the ChatGPT plan's in its discovery (each
+ * cached last-seen in settings), enablement lives in `providerSettings`.
  */
+
+/** A provider's own completion models, before custom entries. */
+export function providerCompletionModels(
+  settings: PluginSettings,
+  provider: ProviderOption,
+): CompletionModel[] {
+  switch (provider) {
+    case "lmstudio":
+      return settings.lmStudioModelCache.completion;
+    case "chatgpt":
+      return settings.chatGptModelCache.completion;
+    case "anthropic":
+    case "openai":
+    case "claudecode":
+      return getCatalogCompletionModels(provider);
+    default:
+      return assertNever(provider);
+  }
+}
+
+/** A provider's own embedding models, before custom entries. The ChatGPT plan has none. */
+export function providerEmbeddingModels(
+  settings: PluginSettings,
+  provider: ProviderOption,
+): EmbeddingModel[] {
+  switch (provider) {
+    case "lmstudio":
+      return settings.lmStudioModelCache.embedding;
+    case "chatgpt":
+      return [];
+    case "anthropic":
+    case "openai":
+    case "claudecode":
+      return getCatalogEmbeddingModels(provider);
+    default:
+      return assertNever(provider);
+  }
+}
 
 function customEntriesFor(
   settings: PluginSettings,
@@ -46,11 +85,7 @@ export function getSelectableCompletionModels(settings: PluginSettings): Complet
   const models: CompletionModel[] = [];
   for (const provider of PROVIDER_OPTIONS) {
     if (!settings.providerSettings[provider].enabled) continue;
-    if (provider === "lmstudio") {
-      models.push(...settings.lmStudioModelCache.completion);
-    } else {
-      models.push(...getCatalogCompletionModels(provider));
-    }
+    models.push(...providerCompletionModels(settings, provider));
     for (const entry of customEntriesFor(settings, provider, "completion")) {
       models.push({
         id: modelKey(provider, entry.modelId),
@@ -67,11 +102,7 @@ export function getSelectableEmbeddingModels(settings: PluginSettings): Embeddin
   const models: EmbeddingModel[] = [];
   for (const provider of PROVIDER_OPTIONS) {
     if (!settings.providerSettings[provider].enabled) continue;
-    if (provider === "lmstudio") {
-      models.push(...settings.lmStudioModelCache.embedding);
-    } else {
-      models.push(...getCatalogEmbeddingModels(provider));
-    }
+    models.push(...providerEmbeddingModels(settings, provider));
     for (const entry of customEntriesFor(settings, provider, "embedding")) {
       models.push({
         id: modelKey(provider, entry.modelId),

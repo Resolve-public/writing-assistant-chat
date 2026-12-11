@@ -8,7 +8,7 @@ import {
 
 describe("provider registry", () => {
   it("lists providers local first, in a fixed display order", () => {
-    expect(PROVIDER_OPTIONS).toEqual(["lmstudio", "anthropic", "openai", "claudecode"]);
+    expect(PROVIDER_OPTIONS).toEqual(["lmstudio", "anthropic", "openai", "claudecode", "chatgpt"]);
   });
 
   it("covers exactly the providers that have descriptors", () => {

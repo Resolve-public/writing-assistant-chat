@@ -15,6 +15,9 @@ import { getProviderDescriptor } from "../providers/registry";
 import type { CredentialStore, KeyedProvider } from "../providers/credentials";
 import { SecretStorageCredentialStore } from "../providers/credentials";
 import { ClaudeCodeService } from "./ClaudeCodeService";
+import { ChatGptAccount } from "./chatgpt/ChatGptAccount";
+import { listenForCallback } from "./chatgpt/loopback";
+import { obsidianChatGptHttp, openInSystemBrowser } from "./chatgpt/platform";
 
 /**
  * Owns construction and lifecycle of all runtime services.
@@ -32,6 +35,8 @@ export class ServiceContainer {
   readonly claudeCode: ClaudeCodeService;
   /** Where a keyed provider's credential comes from. The one switch site for ADR-0039. */
   readonly credentials: CredentialStore;
+  /** The ChatGPT plan account (RFC-0019): sign-in, tokens and the plan's model list. */
+  readonly chatGptAccount: ChatGptAccount;
 
   constructor(
     private readonly app: App,
@@ -41,10 +46,27 @@ export class ServiceContainer {
     /** Plaintext the load migration could not relocate; see the store's overlay. */
     retainedLegacyKeys?: ReadonlyMap<KeyedProvider, string>,
   ) {
+    this.chatGptAccount = new ChatGptAccount({
+      secrets: app.secretStorage,
+      linkedSecretId: () => this.getSettings().providerSettings.chatgpt.credentialSecretId,
+      setLinkedSecretId: async (id) => {
+        this.getSettings().providerSettings.chatgpt.credentialSecretId = id;
+        await this.persistSettings?.();
+      },
+      http: obsidianChatGptHttp,
+      listen: listenForCallback,
+      openBrowser: openInSystemBrowser,
+      modelRows: () => this.getSettings().chatGptModelCache.completion,
+      saveModels: async (rows) => {
+        this.getSettings().chatGptModelCache = { completion: rows, discoveredAt: Date.now() };
+        await this.persistSettings?.();
+      },
+    });
     this.credentials = new SecretStorageCredentialStore(
       app.secretStorage,
       () => this.getSettings().providerSettings,
       retainedLegacyKeys,
+      this.chatGptAccount,
     );
     this.conversationStorage = new ConversationStorage(app, pluginDir);
     this.modelAvailability = new ModelAvailabilityService(
@@ -102,6 +124,10 @@ export class ServiceContainer {
       s.providerSettings,
     );
     this.ragService.setGraphService(this.graphService);
+
+    // The plan's model list changes as OpenAI ships models; refresh it once per load. One
+    // GET, not inference, and only for an account that can use it.
+    if (this.chatGptAccount.state() === "ready") void this.chatGptAccount.refreshModels();
   }
 
   /**
@@ -147,6 +173,7 @@ export class ServiceContainer {
     this.graphService.destroy();
     this.memoryService.destroy();
     this.claudeCode.destroy();
+    this.chatGptAccount.destroy();
   }
 
   /**

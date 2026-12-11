@@ -121,7 +121,7 @@ describe("ChatGPT sign-in, a new registration (P1 to P3)", () => {
 });
 
 describe("ChatGPT sign-in, reauthorization (P2, P12; SIWC 2661)", () => {
-  it("reuses the saved client id on any free port, without a client id in the callback", async () => {
+  it("reuses the saved client id on any free port, with no client id in the callback", async () => {
     const h = await makeHarness();
     const hostId = presetRegistration(h);
     const opened = h.browserOpened();
@@ -221,7 +221,11 @@ describe("ChatGPT sign-in, refused callbacks", () => {
   });
 
   it("ends on access_denied without exchanging or linking", async () => {
-    const { h, outcome } = await answer((state) => ({ error: "access_denied", state, iss: ISSUER }));
+    const { h, outcome } = await answer((state) => ({
+      error: "access_denied",
+      state,
+      iss: ISSUER,
+    }));
     expect(outcome).toMatchObject({ ok: false, reason: "denied" });
     expect(h.posts).toEqual([]);
     expect(h.account.state()).toBe("signed-out");

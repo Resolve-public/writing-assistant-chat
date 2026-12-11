@@ -1,7 +1,14 @@
-import type { SecretWriter } from "../../providers/credentials";
+import type { CompletionModel } from "../../shared/types";
+import type { OpenAIRequestFacts } from "../../providers/catalog";
+import type {
+  ChatGptSession,
+  CredentialState,
+  SecretWriter,
+} from "../../providers/credentials";
 import { CHATGPT_SECRET_IDS } from "../../providers/credentials";
 import { readDisplayClaims, verifyIdToken } from "./idToken";
 import type { ListenFn, LoopbackListener } from "./loopback";
+import { parseChatGptModels } from "./models";
 import { SignInEndedError } from "./loopback";
 import {
   CALLBACK_PATH,
@@ -31,12 +38,12 @@ import {
 import type { ChatGptRegistration, ChatGptTokens } from "./records";
 
 /**
- * What the Providers card shows (plan C5).
+ * What the Providers card shows.
  * - `signed-out`: no token secret linked.
  * - `signing-in`: the listener is open and the browser is at OpenAI.
  * - `ready`: tokens held, plan usage granted.
- * - `plan-not-granted`: signed in without `chatgpt.tokens.use.direct` (SIWC 2215).
- * - `access-removed`: a refresh or request answered a terminal code this session (P13).
+ * - `plan-not-granted`: signed in without `chatgpt.tokens.use.direct` (Sign in with ChatGPT docs).
+ * - `access-removed`: a refresh or request answered a terminal code this session (RFC-0019 gate 2).
  * - `missing`: a linked id whose secret is gone (a synced vault, or the Keychain tab).
  */
 export type ChatGptAccountState =
@@ -68,8 +75,10 @@ export interface HttpReply {
 
 export interface ChatGptHttp {
   postForm(url: string, fields: Record<string, string>): Promise<HttpReply>;
-  getJson(url: string): Promise<HttpReply>;
+  getJson(url: string, headers?: Record<string, string>): Promise<HttpReply>;
 }
+
+export type ModelRefreshOutcome = { ok: true; count: number } | { ok: false; message: string };
 
 export interface ChatGptAccountDeps {
   secrets: SecretWriter;
@@ -81,6 +90,10 @@ export interface ChatGptAccountDeps {
   listen: ListenFn;
   /** Opens the system browser. Must not log the URL: it can carry an ID token hint. */
   openBrowser(url: string): void;
+  /** The discovered rows (`chatGptModelCache.completion`). */
+  modelRows(): CompletionModel[];
+  /** Replaces the discovered rows and persists them. */
+  saveModels(rows: CompletionModel[]): Promise<void>;
   now?: () => number;
 }
 
@@ -90,7 +103,13 @@ export interface ChatGptAccountDeps {
  */
 export class ChatGptAccountError extends Error {
   constructor(
-    readonly kind: "signed-out" | "missing" | "plan-not-granted" | "access-removed" | "invalid-client" | "unreachable",
+    readonly kind:
+      | "signed-out"
+      | "missing"
+      | "plan-not-granted"
+      | "access-removed"
+      | "invalid-client"
+      | "unreachable",
     message: string,
   ) {
     super(message);
@@ -102,16 +121,16 @@ export class ChatGptAccountError extends Error {
   }
 }
 
-const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings, Providers.";
+const SIGN_IN_AGAIN = "Sign in with ChatGPT again in Settings → Providers.";
 
 /**
- * The user's ChatGPT account (plan C5 to C8; RFC-0019 decisions 16, 17, 24 to 27).
+ * The user's ChatGPT account (RFC-0019 decisions 16, 17 and 24 to 27).
  *
  * Owns the two secrets and the sign-in, refresh and sign-out flows. Requests ask
  * {@link bearer} for a token at the moment they are made; nothing else reads the
  * token secret.
  */
-export class ChatGptAccount {
+export class ChatGptAccount implements ChatGptSession {
   private pendingListener: LoopbackListener | null = null;
   private signingIn = false;
   private accessRemoved = false;
@@ -133,6 +152,54 @@ export class ChatGptAccount {
     return hasPlanScope(tokens) ? "ready" : "plan-not-granted";
   }
 
+  /**
+   * The keyed providers' three states, mirroring {@link bearer}: "ok" exactly when a
+   * request can get a token without the user signing in.
+   */
+  credentialState(): CredentialState {
+    switch (this.state()) {
+      case "ready":
+        return "ok";
+      case "missing":
+        return "missing";
+      case "signed-out":
+      case "signing-in":
+      case "plan-not-granted":
+      case "access-removed":
+        return "unlinked";
+    }
+  }
+
+  /** The discovered row's facts: no sampling on the plan route, efforts as discovered. */
+  requestFacts(modelId: string): OpenAIRequestFacts | null {
+    const row = this.deps.modelRows().find((candidate) => candidate.modelId === modelId);
+    return row ? { sampling: false, reasoningEfforts: row.reasoningEfforts ?? [] } : null;
+  }
+
+  /**
+   * Discovery (RFC-0019 decision 13): one `GET /v1/models` with the account's bearer. A failure
+   * keeps the rows already held.
+   */
+  async refreshModels(): Promise<ModelRefreshOutcome> {
+    try {
+      const token = await this.bearer();
+      const reply = await this.deps.http.getJson(`${RESOURCE}/models`, {
+        Authorization: `Bearer ${token}`,
+      });
+      const rows = reply.status === 200 ? parseChatGptModels(reply.json) : null;
+      if (!rows) {
+        return {
+          ok: false,
+          message: `OpenAI did not list the plan's models (HTTP ${reply.status}).`,
+        };
+      }
+      await this.deps.saveModels(rows);
+      return { ok: true, count: rows.length };
+    } catch (error) {
+      return { ok: false, message: describe(error) };
+    }
+  }
+
   /** The signed-in account's display facts, for the card. */
   account(): { email: string | null; name: string | null } | null {
     const tokens = this.readTokens();
@@ -141,7 +208,7 @@ export class ChatGptAccount {
 
   /**
    * The access token for a request, refreshed first when `earliest_refresh_at` has
-   * passed (C7). Concurrent callers share one refresh.
+   * passed (RFC-0019 decision 25). Concurrent callers share one refresh.
    */
   async bearer(): Promise<string> {
     const tokens = this.readTokens();
@@ -149,7 +216,7 @@ export class ChatGptAccount {
     if (!hasPlanScope(tokens)) {
       throw new ChatGptAccountError(
         "plan-not-granted",
-        "ChatGPT plan usage is not allowed for this sign-in. Allow it in Settings, Providers.",
+        "ChatGPT plan usage is not allowed for this sign-in. Allow it in Settings → Providers.",
       );
     }
     if (this.now() < tokens.refreshAfter) return tokens.accessToken;
@@ -160,8 +227,8 @@ export class ChatGptAccount {
   }
 
   /**
-   * A request was refused as unauthorised (P13's `token_revoked`, or a 401 with no
-   * code): the token set is unusable and only the user can restore it.
+   * A request was refused as unauthorised (`token_revoked`, measured in RFC-0019 gate 2,
+   * or a 401 with no code): the token set is unusable and only the user can restore it.
    */
   async markAccessRemoved(): Promise<void> {
     await this.clearTokens();
@@ -169,12 +236,16 @@ export class ChatGptAccount {
   }
 
   /**
-   * Signs in through the browser (C6). `consent` asks OpenAI to show the consent
-   * screen again, the path to granting plan usage after a decline (SIWC 2215).
+   * Signs in through the browser (RFC-0019 decision 17). `consent` asks OpenAI to show the consent
+   * screen again, the path to granting plan usage after a decline (Sign in with ChatGPT docs).
    */
   async signIn(options: { consent?: boolean } = {}): Promise<SignInOutcome> {
     if (this.signingIn) {
-      return { ok: false, reason: "in-progress", message: "A sign-in is already open in your browser." };
+      return {
+        ok: false,
+        reason: "in-progress",
+        message: "A sign-in is already open in your browser.",
+      };
     }
     this.signingIn = true;
     try {
@@ -194,7 +265,7 @@ export class ChatGptAccount {
 
   /**
    * Revokes the refresh token, then clears the token set here whether or not OpenAI
-   * confirmed (C8): revocation leaves the access token valid (P14), so local clearing
+   * confirmed: revocation leaves the access token valid (RFC-0019 gate 2), so local clearing
    * is what actually signs out. The registration stays.
    */
   async signOut(): Promise<SignOutOutcome> {
@@ -360,7 +431,11 @@ export class ChatGptAccount {
     this.deps.secrets.setSecret(CHATGPT_SECRET_IDS.tokens, serializeRecord(tokens));
     await this.deps.setLinkedSecretId(CHATGPT_SECRET_IDS.tokens);
     this.accessRemoved = false;
-    return { ok: true, state: hasPlanScope(tokens) ? "ready" : "plan-not-granted" };
+    if (!hasPlanScope(tokens)) return { ok: true, state: "plan-not-granted" };
+    // The model list is the provider's catalog; a failure here leaves the sign-in good
+    // and the card's refresh control to retry.
+    await this.refreshModels();
+    return { ok: true, state: "ready" };
   }
 
   // -------------------------------------------------------------------------
@@ -371,7 +446,10 @@ export class ChatGptAccount {
     const clientId = this.readRegistration()?.clientId;
     if (!clientId) {
       await this.markAccessRemoved();
-      throw new ChatGptAccountError("access-removed", `This vault's ChatGPT registration is gone. ${SIGN_IN_AGAIN}`);
+      throw new ChatGptAccountError(
+        "access-removed",
+        `This vault's ChatGPT registration is gone. ${SIGN_IN_AGAIN}`,
+      );
     }
 
     let status: number;
@@ -393,7 +471,7 @@ export class ChatGptAccount {
       const receivedAt = this.now();
       const display = response.idToken ? readDisplayClaims(response.idToken) : null;
       const rotated = rotateTokens(tokens, response, receivedAt, display);
-      // Written before anything else runs: the old refresh token is spent (P4). A
+      // Written before anything else runs: the old refresh token is spent (RFC-0019 gate 2). A
       // sign-out that landed while the refresh was in flight wins: nothing is written.
       const id = this.deps.linkedSecretId();
       if (id.length > 0) this.deps.secrets.setSecret(id, serializeRecord(rotated));
@@ -415,7 +493,7 @@ export class ChatGptAccount {
           "This is a plugin fault; please report it.",
       );
     }
-    // A 5xx or an unrecognised reply clears nothing (SIWC 2250).
+    // A 5xx or an unrecognised reply clears nothing (Sign in with ChatGPT docs).
     return this.heldTokenOrUnreachable(tokens);
   }
 
@@ -440,7 +518,7 @@ export class ChatGptAccount {
     return parseRegistration(this.deps.secrets.getSecret(CHATGPT_SECRET_IDS.registration));
   }
 
-  /** The registration, created with a fresh host id before the first sign-in (C4). */
+  /** The registration, created with a fresh host id before the first sign-in. */
   private ensureRegistration(): ChatGptRegistration {
     const existing = this.readRegistration();
     if (existing) return existing;
@@ -478,7 +556,7 @@ export class ChatGptAccount {
       default:
         return new ChatGptAccountError(
           "signed-out",
-          "Not signed in to ChatGPT. Sign in with ChatGPT in Settings, Providers.",
+          "Not signed in to ChatGPT. Sign in with ChatGPT in Settings → Providers.",
         );
     }
   }

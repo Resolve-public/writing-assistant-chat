@@ -3,11 +3,12 @@ import type { ChatRequest } from "../shared/chatRequest";
 import type { ChatClient } from "./chatClient";
 import type { AssistantStreamEvent, CompletionResult } from "./usageTypes";
 import type { AssistantStreamAttemptContext, AssistantStreamRun } from "./assistantStreamRun";
-import type { CredentialResolver } from "../providers/credentials";
+import type { ChatGptSession, CredentialResolver } from "../providers/credentials";
 import type { OpenAIRequestFacts } from "../providers/catalog";
 import type { ToolCall } from "../tools/types";
 import { getOpenAIRequestFacts } from "../providers/catalog";
 import { MissingCredentialError } from "../providers/credentials";
+import { parseChatGptModels } from "../services/chatgpt/models";
 import { formatResponsesTools } from "../tools/formatters/responses";
 import { generateId } from "../utils";
 import { createLinkedAbort, detachedAttemptContext } from "./assistantStreamRuntime";
@@ -16,6 +17,7 @@ import { buildResponsesInput } from "./buildResponsesInput";
 import { buildResponsesPayload, responsesReasoningEfforts } from "./buildResponsesPayload";
 import { requestJson } from "./httpTransport";
 import { normalizeModelList } from "./modelNormalization";
+import { decorateChatGptPlanError } from "./chatGptPlanErrors";
 import { decorateOpenAIChatError } from "./OpenAIClient";
 import {
   OpenAIResponsesStreamTranslator,
@@ -25,9 +27,81 @@ import { parseToolArguments } from "./parsing";
 import { streamFetch } from "./streamingTransport";
 
 /**
- * The `openai` provider on OpenAI's Responses API, used for the default OpenAI address
- * (RFC-0019 decision 19; a custom base URL keeps {@link ./OpenAIClient.OpenAIClient}, since a
- * gateway may not speak Responses).
+ * How a request authorizes. A key is synchronous, so a missing key fails before the
+ * transport is touched; the ChatGPT plan's bearer is async, because it may refresh first.
+ */
+export type ResponsesAuth =
+  | { kind: "sync"; headers(): Record<string, string> }
+  | { kind: "async"; headers(): Promise<Record<string, string>> };
+
+/**
+ * What differs between the two providers on the Responses API (RFC-0019 decisions 19
+ * and 20): who authorizes, which facts describe a model, whether `max_output_tokens` is
+ * accepted, how the model list reads, and what an error means.
+ */
+export interface ResponsesProfile {
+  /** The provider the replay capsule is tagged with, so it replays only there. */
+  provider: "openai" | "chatgpt";
+  baseUrl: string;
+  auth: ResponsesAuth;
+  lookupFacts(modelId: string): OpenAIRequestFacts | null;
+  /** The plan route refuses `max_output_tokens`, as it does sampling parameters. */
+  acceptsMaxOutputTokens: boolean;
+  parseModelList(payload: unknown): Array<{ id: string; name: string }> | null;
+  /** Extra meaning for an error, applied after the generic OpenAI remedies. */
+  decorateError?(error: unknown): unknown;
+}
+
+/** The `openai` provider at OpenAI's own address, with a key from the keychain. */
+export function apiKeyResponsesProfile(
+  resolveApiKey: CredentialResolver,
+  baseUrl: string,
+  lookupFacts: (modelId: string) => OpenAIRequestFacts | null = getOpenAIRequestFacts,
+): ResponsesProfile {
+  return {
+    provider: "openai",
+    baseUrl,
+    // A resolver rather than a key, read per request: the client outlives the credential,
+    // which the user can delete at any moment (ADR-0039).
+    auth: {
+      kind: "sync",
+      headers: () => {
+        const apiKey = resolveApiKey();
+        if (!apiKey) throw new MissingCredentialError("OpenAI");
+        return { "Authorization": `Bearer ${apiKey}` };
+      },
+    },
+    lookupFacts,
+    acceptsMaxOutputTokens: true,
+    parseModelList: (payload) =>
+      normalizeModelList(payload, "openai")?.map((m) => ({ id: m.id, name: m.displayName })) ??
+      null,
+  };
+}
+
+/** The `chatgpt` provider: the user's plan through Sign in with ChatGPT (RFC-0019). */
+export function chatGptPlanResponsesProfile(session: ChatGptSession): ResponsesProfile {
+  return {
+    provider: "chatgpt",
+    // The plan route exists only on the API host.
+    baseUrl: "https://api.openai.com/v1",
+    auth: {
+      kind: "async",
+      headers: async () => ({ "Authorization": `Bearer ${await session.bearer()}` }),
+    },
+    lookupFacts: (modelId) => session.requestFacts(modelId),
+    acceptsMaxOutputTokens: false,
+    parseModelList: (payload) =>
+      parseChatGptModels(payload)?.map((m) => ({ id: m.modelId, name: m.name })) ?? null,
+    decorateError: (error) =>
+      decorateChatGptPlanError(error, () => void session.markAccessRemoved()),
+  };
+}
+
+/**
+ * The Responses API client, for the `openai` provider at OpenAI's default address (a
+ * custom base URL keeps {@link ./OpenAIClient.OpenAIClient}, since a gateway may not speak
+ * Responses) and for the `chatgpt` provider; a {@link ResponsesProfile} holds what differs.
  *
  * Stateless (`store: false`): the plugin's transcript is the context authority, and each
  * request carries the history it needs, including the encrypted reasoning and item ids the
@@ -35,30 +109,17 @@ import { streamFetch } from "./streamingTransport";
  * `complete()` drains `stream()`, so there is one request path.
  */
 export class OpenAIResponsesClient implements ChatClient {
-  /**
-   * Takes a resolver rather than a key, and builds headers per request: the client outlives
-   * the credential, which the user can delete at any moment (ADR-0039).
-   */
-  constructor(
-    private readonly resolveApiKey: CredentialResolver,
-    private readonly baseUrl: string,
-    private readonly lookupFacts: (modelId: string) => OpenAIRequestFacts | null =
-      getOpenAIRequestFacts,
-  ) {}
-
-  private requestHeaders(): Record<string, string> {
-    const apiKey = this.resolveApiKey();
-    if (!apiKey) throw new MissingCredentialError("OpenAI");
-    return { "Authorization": `Bearer ${apiKey}` };
-  }
+  constructor(private readonly profile: ResponsesProfile) {}
 
   async listModels(signal?: AbortSignal): Promise<Array<{ id: string; name: string }>> {
+    const auth = this.profile.auth;
+    const headers = auth.kind === "sync" ? auth.headers() : await auth.headers();
     const payload = await requestJson(
-      "GET", this.baseUrl, "/models", false, undefined, signal, this.requestHeaders(),
+      "GET", this.profile.baseUrl, "/models", false, undefined, signal, headers,
     );
-    const models = normalizeModelList(payload, "openai");
+    const models = this.profile.parseModelList(payload);
     if (!models) throw new Error("OpenAI returned an unexpected model list response.");
-    return models.map((m) => ({ id: m.id, name: m.displayName }));
+    return models;
   }
 
   async complete(
@@ -71,7 +132,7 @@ export class OpenAIResponsesClient implements ChatClient {
       request,
       model,
       params,
-      detachedAttemptContext(`openai-complete-${generateId()}`, signal),
+      detachedAttemptContext(`${this.profile.provider}-complete-${generateId()}`, signal),
     );
     const events: AssistantStreamEvent[] = [];
     for await (const batch of run.events) events.push(...batch.facts);
@@ -90,13 +151,24 @@ export class OpenAIResponsesClient implements ChatClient {
     params: SamplingParams,
     attempt: AssistantStreamAttemptContext,
   ): AssistantStreamRun {
-    const facts = this.lookupFacts(model);
+    const profile = this.profile;
+    const facts = profile.lookupFacts(model);
     const tools = request.tools?.length ? formatResponsesTools(request.tools) : undefined;
-    const body = buildResponsesPayload(model, buildResponsesInput(request), params, facts, {
+    const sent = profile.acceptsMaxOutputTokens ? params : { ...params, maxTokens: null };
+    const body = buildResponsesPayload(model, buildResponsesInput(request), sent, facts, {
       tools,
       ...(request.promptCacheKey ? { promptCacheKey: request.promptCacheKey } : {}),
     });
-    const headers = this.requestHeaders();
+    // A key is read now, so a missing one fails before the transport; the plan's bearer
+    // is awaited inside the stream, where a failed refresh surfaces as a stream error.
+    const auth = profile.auth;
+    let readHeaders: () => Promise<Record<string, string>>;
+    if (auth.kind === "sync") {
+      const headers = auth.headers();
+      readHeaders = () => Promise.resolve(headers);
+    } else {
+      readHeaders = () => auth.headers();
+    }
     const errorContext = {
       hadTools: tools !== undefined,
       acceptsNone: responsesReasoningEfforts(facts).includes("none"),
@@ -104,26 +176,33 @@ export class OpenAIResponsesClient implements ChatClient {
 
     const translator = new OpenAIResponsesStreamTranslator({
       segmentId: `segment-${generateId()}`,
+      provider: profile.provider,
     });
     const frames = new CaptureFrameQueue(translator);
     const transport = createLinkedAbort(attempt);
-    const rawStream = streamFetch(
-      `${this.baseUrl}/responses`,
-      body,
-      transport.signal,
-      headers,
-      responsesStreamPacer,
-      frames.onPayload,
-    );
+    const rawStream = (async function* () {
+      const headers = await readHeaders();
+      yield* streamFetch(
+        `${profile.baseUrl}/responses`,
+        body,
+        transport.signal,
+        headers,
+        responsesStreamPacer,
+        frames.onPayload,
+      );
+    })();
 
     return createAssistantCaptureStream(rawStream, frames, translator, {
       attempt,
-      provider: "openai",
+      provider: profile.provider,
       abort: () => {
         transport.abort();
         transport.release();
       },
-      decorateError: (error) => decorateOpenAIChatError(error, errorContext),
+      decorateError: (error) => {
+        const decorated = decorateOpenAIChatError(error, errorContext);
+        return profile.decorateError ? profile.decorateError(decorated) : decorated;
+      },
     });
   }
 }

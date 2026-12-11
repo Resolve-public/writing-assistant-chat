@@ -15,6 +15,8 @@ import { getCatalogEntries } from "../providers/catalog";
 import {
   getSelectableCompletionModels,
   getSelectableEmbeddingModels,
+  providerCompletionModels,
+  providerEmbeddingModels,
 } from "../providers/selectableModels";
 import { PROVIDER_OPTIONS } from "../shared/modelKeys";
 import { CLAUDE_CODE_SETUP_URL } from "../services/ClaudeCodeService";
@@ -76,6 +78,7 @@ function credentialState(plugin: WritingAssistantChat, provider: ProviderOption)
   switch (provider) {
     case "anthropic":
     case "openai":
+    case "chatgpt":
       return plugin.services.credentials.state(provider);
     case "lmstudio":
     case "claudecode":
@@ -134,11 +137,11 @@ function keyRowDesc(plugin: WritingAssistantChat, provider: KeyedProvider): stri
 /** Models this provider would contribute to selection (catalog/cache + custom). */
 function providerModelCount(plugin: WritingAssistantChat, provider: ProviderOption): number {
   const custom = plugin.settings.customModels[provider]?.length ?? 0;
-  if (provider === "lmstudio") {
-    const cache = plugin.settings.lmStudioModelCache;
-    return cache.completion.length + cache.embedding.length + custom;
-  }
-  return getCatalogEntries(provider).length + custom;
+  return (
+    providerCompletionModels(plugin.settings, provider).length +
+    providerEmbeddingModels(plugin.settings, provider).length +
+    custom
+  );
 }
 
 async function reconfigureKnowledgeServices(plugin: WritingAssistantChat): Promise<void> {
@@ -339,6 +342,8 @@ function renderProviderCard(
         renderClaudeCodeBody(body, plugin, detectionPromise, refresh, isDisposed);
       }
       break;
+    case "chatgpt":
+      break;
     default:
       assertNever(provider);
   }
@@ -384,8 +389,35 @@ function buildHeaderState(
     case "anthropic":
     case "openai":
       return keyedHeaderState(plugin, provider, enabled, models);
+    case "chatgpt":
+      return chatGptHeaderState(plugin, enabled, models);
     default:
       return assertNever(provider);
+  }
+}
+
+function chatGptHeaderState(
+  plugin: WritingAssistantChat,
+  enabled: boolean,
+  models: string,
+): ProviderHeaderState {
+  const state = plugin.services.chatGptAccount.state();
+  switch (state) {
+    case "signed-out":
+      return { dot: "error", status: "Not signed in" };
+    case "signing-in":
+      return { dot: "unknown", status: "Finish signing in in your browser" };
+    case "missing":
+      return { dot: "error", status: "Not signed in on this device" };
+    case "access-removed":
+      return { dot: "error", status: "Access was removed · sign in again" };
+    case "plan-not-granted":
+      return { dot: "warn", status: "Signed in · plan usage not allowed" };
+    case "ready":
+      if (!enabled) return { dot: "warn", status: "Disabled · still signed in" };
+      return { dot: "ok", status: `Signed in · ${models} available in chat` };
+    default:
+      return assertNever(state);
   }
 }
 

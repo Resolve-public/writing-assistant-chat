@@ -28,7 +28,7 @@ describe("bearer() before earliest_refresh_at", () => {
 });
 
 describe("bearer() after earliest_refresh_at (C7, P4)", () => {
-  it("refreshes with the saved client id and resource, no scope, and persists the rotation", async () => {
+  it("refreshes with the saved client id and resource, no scope, and persists it", async () => {
     const h = await signedIn();
     h.clock.now += REFRESH_AFTER_S * 1000;
     expect(await h.account.bearer()).toBe("access-2");

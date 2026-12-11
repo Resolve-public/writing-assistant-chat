@@ -217,7 +217,9 @@ export function validateProviderReplayCapsule(
 ): ProviderReplayCapsuleValidationResult {
   if (!isRecord(value)) return capsuleInvalid("capsule_invalid", "$");
   if (value.provider === "anthropic") return validateAnthropicCapsule(value);
-  if (value.provider === "openai") return validateOpenAICapsule(value);
+  if (value.provider === "openai" || value.provider === "chatgpt") {
+    return validateOpenAICapsule(value);
+  }
   return capsuleInvalid("capsule_provider_invalid", "provider");
 }
 

@@ -2,7 +2,7 @@
  * ID token verification with WebCrypto alone, no JWT library (RFC-0019 decision 26).
  *
  * Gate 2 measured the tokens OpenAI issues: RS256, the `kid` present in the discovery
- * JWKS, issuer, audience and nonce as requested (P5). Only RS256 is accepted; a token
+ * JWKS, issuer, audience and nonce as requested (RFC-0019 gate 2). Only RS256 is accepted; a token
  * signed any other way is refused rather than verified by a path no measurement covers.
  */
 

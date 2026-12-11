@@ -20,7 +20,11 @@ const TOKENS: ChatGptTokens = {
 
 describe("ChatGPT secret records (C4)", () => {
   it("round-trips both records", () => {
-    const registration = { ...newRegistration("0f0e0d0c-0b0a-4908-8706-050403020100"), clientId: "oaiapp_x", subject: "s" };
+    const registration = {
+      ...newRegistration("0f0e0d0c-0b0a-4908-8706-050403020100"),
+      clientId: "oaiapp_x",
+      subject: "s",
+    };
     expect(parseRegistration(serializeRecord(registration))).toEqual(registration);
     expect(parseTokens(serializeRecord(TOKENS))).toEqual(TOKENS);
   });

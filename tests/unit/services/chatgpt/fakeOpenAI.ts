@@ -3,6 +3,7 @@
  * listener, the browser and secret storage. Shapes follow the gate 2 records (P2 to
  * P6, P13, P14), not the docs. Every token here is minted in the test; none is real.
  */
+import type { CompletionModel } from "../../../../src/shared/types";
 import type { SecretWriter } from "../../../../src/providers/credentials";
 import type {
   ChatGptAccountDeps,
@@ -13,7 +14,7 @@ import { ChatGptAccount } from "../../../../src/services/chatgpt/ChatGptAccount"
 import { bytesToBase64url } from "../../../../src/services/chatgpt/idToken";
 import type { LoopbackListener } from "../../../../src/services/chatgpt/loopback";
 import { SignInEndedError } from "../../../../src/services/chatgpt/loopback";
-import { DISCOVERY_URL, ISSUER, SCOPES } from "../../../../src/services/chatgpt/oauth";
+import { DISCOVERY_URL, ISSUER, RESOURCE, SCOPES } from "../../../../src/services/chatgpt/oauth";
 
 export const AUTHORIZE = `${ISSUER}/api/accounts/authorize`;
 export const TOKEN = `${ISSUER}/api/accounts/oauth/token`;
@@ -21,6 +22,34 @@ export const REVOKE = `${ISSUER}/api/accounts/oauth/revoke`;
 export const JWKS = `${ISSUER}/.well-known/jwks.json`;
 export const ISSUED_CLIENT_ID = "oaiapp_0123456789abcdef0123456789ab";
 export const SUBJECT = "user-subject-one";
+export const MODELS_URL = `${RESOURCE}/models`;
+
+/** Two listed models and one hidden, in the measured `{ models }` shape (P10, P11). */
+export const PLAN_MODELS = {
+  models: [
+    {
+      slug: "gpt-6.1-terra",
+      display_name: "GPT-6.1 Terra",
+      visibility: "list",
+      context_window: 272000,
+      input_modalities: ["text", "image"],
+      supported_reasoning_levels: [
+        { effort: "low", description: "Fast" },
+        { effort: "max", description: "Deepest" },
+        { effort: "ultra", description: "Maximum reasoning with automatic task delegation" },
+      ],
+    },
+    {
+      slug: "gpt-6-luna",
+      display_name: "GPT-6-Luna",
+      visibility: "list",
+      context_window: 500000,
+      input_modalities: ["text"],
+      supported_reasoning_levels: [{ effort: "medium", description: "Balanced" }],
+    },
+    { slug: "codex-auto-review", display_name: "Codex Auto Review", visibility: "hide" },
+  ],
+};
 
 // ---------------------------------------------------------------------------
 // Signing
@@ -113,6 +142,10 @@ export interface Harness {
   onRevoke: TokenHandler;
   /** Replaces the JWKS reply. */
   jwks: () => unknown;
+  /** Replaces the model list reply. */
+  onModels: (headers: Record<string, string> | undefined) => HttpReply;
+  /** The persisted model rows. */
+  rows: CompletionModel[];
   /** Resolves when the account next opens the browser. */
   browserOpened(): Promise<URL>;
   /** Delivers the browser's callback to the open listener. */
@@ -185,9 +218,10 @@ export async function makeHarness(signer?: Signer): Promise<Harness> {
       if (url === REVOKE) return harness.onRevoke(fields);
       return { status: 404, json: null };
     },
-    async getJson(url) {
+    async getJson(url, headers) {
       if (url === DISCOVERY_URL) return { status: 200, json: DISCOVERY };
       if (url === JWKS) return { status: 200, json: harness.jwks() };
+      if (url === MODELS_URL) return harness.onModels(headers);
       return { status: 404, json: null };
     },
   };
@@ -195,9 +229,8 @@ export async function makeHarness(signer?: Signer): Promise<Harness> {
   const listen = async (port: number): Promise<LoopbackListener> => {
     harness.listenedPorts.push(port);
     if (harness.busyPorts.has(port)) {
-      throw Object.assign(new Error(`listen EADDRINUSE: address already in use 127.0.0.1:${port}`), {
-        code: "EADDRINUSE",
-      });
+      const message = `listen EADDRINUSE: address already in use 127.0.0.1:${port}`;
+      throw Object.assign(new Error(message), { code: "EADDRINUSE" });
     }
     const callback = new Promise<URLSearchParams>((resolve, reject) => {
       pending = { resolve, reject, closed: false };
@@ -222,6 +255,10 @@ export async function makeHarness(signer?: Signer): Promise<Harness> {
     },
     http,
     listen,
+    modelRows: () => harness.rows,
+    saveModels: async (rows) => {
+      harness.rows = rows;
+    },
     openBrowser: (url) => {
       lastAuthorize = new URL(url);
       harness.opened.push(url);
@@ -246,6 +283,8 @@ export async function makeHarness(signer?: Signer): Promise<Harness> {
     onRefresh: (fields) => issueTokens(fields.client_id, null),
     onRevoke: () => ({ status: 200, json: null }),
     jwks: () => ({ keys: [key.jwk] }),
+    onModels: () => ({ status: 200, json: PLAN_MODELS }),
+    rows: [],
     browserOpened: () =>
       new Promise((resolve) => {
         browserWaiter = resolve;

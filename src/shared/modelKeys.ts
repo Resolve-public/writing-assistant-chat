@@ -20,6 +20,7 @@ const PROVIDER_DISPLAY_ORDER: Record<ProviderOption, number> = {
   anthropic: 1,
   openai: 2,
   claudecode: 3,
+  chatgpt: 4,
 };
 
 /** All provider keys in display order. */

@@ -100,8 +100,11 @@ function messageItems(message: Message): TurnItem[] {
 }
 
 function assistantItems(items: TurnItem[], turn: ChatTurn | undefined): ResponsesInputItem[] {
-  const capsule =
-    turn?.providerReplayCapsule?.provider === "openai" ? turn.providerReplayCapsule : null;
+  // Which Responses provider the capsule came from is the request gate's question
+  // (`prepareApiMessages` attaches a capsule only to its own provider); here either kind
+  // restores the items.
+  const held = turn?.providerReplayCapsule;
+  const capsule = held?.provider === "openai" || held?.provider === "chatgpt" ? held : null;
   if (capsule && capsuleMatches(capsule, items)) return restoredItems(capsule, items);
   return items.map(plainItem);
 }

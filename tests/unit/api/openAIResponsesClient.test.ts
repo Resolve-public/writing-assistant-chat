@@ -10,7 +10,10 @@ vi.mock("../../../src/api/streamingTransport", () => ({
 import reasoningThenCall from "../../fixtures/openai-responses/reasoning-then-call.json";
 import twoReasoningThenAnswer from "../../fixtures/openai-responses/two-reasoning-then-answer.json";
 import outOfCredit from "../../fixtures/openai-responses/out-of-credit.json";
-import { OpenAIResponsesClient } from "../../../src/api/OpenAIResponsesClient";
+import {
+  OpenAIResponsesClient,
+  apiKeyResponsesProfile,
+} from "../../../src/api/OpenAIResponsesClient";
 import { OpenAIClient } from "../../../src/api/OpenAIClient";
 import { streamFetch } from "../../../src/api/streamingTransport";
 import { detachedAttemptContext } from "../../../src/api/assistantStreamRuntime";
@@ -89,10 +92,12 @@ describe("OpenAIResponsesClient.stream", () => {
   test("posts the Responses body to /responses with a per-call credential", async () => {
     mockStreamFetch.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
     let key = "sk-first";
-    const client = new OpenAIResponsesClient(() => key, "https://api.openai.com/v1", () => ({
-      ...FACTS,
-      reasoningEfforts: [...FACTS.reasoningEfforts],
-    }));
+    const client = new OpenAIResponsesClient(
+      apiKeyResponsesProfile(() => key, "https://api.openai.com/v1", () => ({
+        ...FACTS,
+        reasoningEfforts: [...FACTS.reasoningEfforts],
+      })),
+    );
     await drain(
       client.stream(
         request({ tools: [READ_NOTE] as never, promptCacheKey: "conversation-1" }),
@@ -129,7 +134,7 @@ describe("OpenAIResponsesClient.stream", () => {
 
   test("streams a reasoning tool round: the call, usage and the OpenAI capsule", async () => {
     mockStreamFetch.mockImplementation(replay(reasoningThenCall as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"));
     const run = client.stream(request(), "gpt-5.6-terra", params(), detachedAttemptContext("a"));
     const facts = await drain(run);
 
@@ -145,7 +150,7 @@ describe("OpenAIResponsesClient.stream", () => {
 
   test("an in-stream credit refusal fails the run with the billing remedy, unretryable", async () => {
     mockStreamFetch.mockImplementation(replay(outOfCredit as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"));
     const thrown = await drain(
       client.stream(request(), "gpt-5.4", params(), detachedAttemptContext("a")),
     ).catch((error: unknown) => error);
@@ -160,7 +165,7 @@ describe("OpenAIResponsesClient.complete drains the stream (R10)", () => {
 
   test("returns the answer text, usage and stop reason", async () => {
     mockStreamFetch.mockImplementation(replay(twoReasoningThenAnswer as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"));
     const result = await client.complete(request(), "gpt-6.1-terra", params());
     const final = (twoReasoningThenAnswer as Fixture).find(
       (event) => event.type === "response.completed",
@@ -173,7 +178,7 @@ describe("OpenAIResponsesClient.complete drains the stream (R10)", () => {
 
   test("returns a tool call with parsed arguments", async () => {
     mockStreamFetch.mockImplementation(replay(reasoningThenCall as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"));
     const result = await client.complete(request(), "gpt-5.6-terra", params());
     expect(result.stopReason).toBe("tool_use");
     expect(result.toolCalls).toEqual([
@@ -187,7 +192,7 @@ describe("OpenAIResponsesClient.complete drains the stream (R10)", () => {
 
   test("rejects with the decorated error", async () => {
     mockStreamFetch.mockImplementation(replay(outOfCredit as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"));
     await expect(client.complete(request(), "gpt-5.4", params())).rejects.toThrow(
       "platform.openai.com/settings/organization/billing",
     );
@@ -231,7 +236,9 @@ describe("OpenAIResponsesClient in the tool loop", () => {
     mockStreamFetch
       .mockImplementationOnce(replay(reasoningThenCall as Fixture))
       .mockImplementationOnce(replay(twoReasoningThenAnswer as Fixture));
-    const client = new OpenAIResponsesClient(() => "key", "https://api.openai.com/v1");
+    const client = new OpenAIResponsesClient(
+      apiKeyResponsesProfile(() => "key", "https://api.openai.com/v1"),
+    );
 
     await runToolLoop(
       client,

@@ -211,6 +211,7 @@ export const DEFAULT_ACTIVE_PROFILE_IDS: Record<ProviderOption, string> = {
   anthropic: "anthropic-default",
   openai: "openai-default",
   claudecode: "claudecode-default",
+  chatgpt: "chatgpt-default",
 };
 
 export function makeDefaultProfile(provider: ProviderOption): ProviderProfile {
@@ -241,6 +242,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     anthropic: { enabled: false, apiKeySecretId: "" },
     openai: { enabled: false, apiKeySecretId: "", baseUrl: "https://api.openai.com/v1" },
     claudecode: { enabled: false, claudePath: "" },
+    chatgpt: { enabled: false, credentialSecretId: "" },
   },
   includeNoteContext: true,
   includeLocalAttachmentsAsContext: false,
@@ -252,6 +254,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   providerProfiles: [],
   activeProfileIds: { ...DEFAULT_ACTIVE_PROFILE_IDS },
   lmStudioModelCache: { completion: [], embedding: [], discoveredAt: null },
+  chatGptModelCache: { completion: [], discoveredAt: null },
   customModels: {},
   modelIdAliases: {},
   commands: [],

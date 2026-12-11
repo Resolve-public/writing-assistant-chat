@@ -6,9 +6,14 @@ import { PROVIDER_DESCRIPTORS } from "./descriptors";
 import { LMStudioClient } from "../api/LMStudioClient";
 import { AnthropicClient } from "../api/AnthropicClient";
 import { OpenAIClient } from "../api/OpenAIClient";
-import { OpenAIResponsesClient } from "../api/OpenAIResponsesClient";
+import {
+  OpenAIResponsesClient,
+  apiKeyResponsesProfile,
+  chatGptPlanResponsesProfile,
+} from "../api/OpenAIResponsesClient";
 import { ClaudeCodeClient } from "../api/ClaudeCodeClient";
 import type { ClaudeCodeRuntime } from "../api/ClaudeCodeClient";
+import { assertNever } from "../utils";
 
 export function getProviderDescriptor(id: ProviderOption): ProviderDescriptor {
   return PROVIDER_DESCRIPTORS[id];
@@ -27,7 +32,10 @@ export function isOpenAIDefaultBaseUrl(baseUrl: string): boolean {
 export function createChatClient(
   provider: ProviderOption,
   providerSettings: ProviderSettingsMap,
-  /** Where keyed providers get their credential. Passed, not reached for, so tests need no global. */
+  /**
+   * Where keyed providers get their credential, and the ChatGPT plan its account. Passed,
+   * not reached for, so tests need no global.
+   */
   credentials: CredentialStore,
   /** Extra runtime context only the Claude Code provider needs (vault root, MCP server). */
   claudeCodeRuntime?: ClaudeCodeRuntime
@@ -39,7 +47,7 @@ export function createChatClient(
       const baseUrl = providerSettings.openai.baseUrl;
       const resolveKey = () => credentials.resolve("openai");
       return isOpenAIDefaultBaseUrl(baseUrl)
-        ? new OpenAIResponsesClient(resolveKey, baseUrl)
+        ? new OpenAIResponsesClient(apiKeyResponsesProfile(resolveKey, baseUrl))
         : new OpenAIClient(resolveKey, baseUrl);
     }
     case "lmstudio":
@@ -49,7 +57,9 @@ export function createChatClient(
       );
     case "claudecode":
       return new ClaudeCodeClient(providerSettings.claudecode.claudePath, claudeCodeRuntime);
+    case "chatgpt":
+      return new OpenAIResponsesClient(chatGptPlanResponsesProfile(credentials.chatGpt()));
     default:
-      throw new Error(`Unknown provider: ${provider as string}`);
+      return assertNever(provider);
   }
 }

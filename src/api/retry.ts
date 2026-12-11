@@ -32,7 +32,8 @@ const DEFAULT_MAX_DELAY_MS = 5000;
  *
  * Retryable: network errors, HTTP 429 (rate limit), HTTP 5xx (server errors).
  * Not retryable: 4xx client errors (except 429), AbortError, parse errors, and a 429
- * that says the account is out of credit, which waiting does not fix.
+ * that says the account is out of credit or a ChatGPT plan limit is reached, which
+ * waiting does not fix.
  */
 export function isRetryable(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
@@ -46,6 +47,9 @@ export function isRetryable(error: unknown): boolean {
     if (error.code === "insufficient_quota" || error.code === "credit_balance_exhausted") {
       return false;
     }
+    // A ChatGPT plan usage limit is a 429 too, and the docs say to pause, not retry: it
+    // names no reset time, and an app-specific limit can also apply.
+    if (error.code === "subscription_sharing_usage_limit_exceeded") return false;
     // An error raised inside a 200 stream carries no failing status; its code decides.
     if (error.status === 200) {
       return error.code === "server_error" || error.code === "rate_limit_exceeded";

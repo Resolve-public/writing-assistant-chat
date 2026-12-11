@@ -16,6 +16,8 @@ import { ApiHttpError } from "./apiHttpError";
 
 export interface OpenAIResponsesStreamTranslatorOptions {
   segmentId: string;
+  /** Who produced the stream; the replay capsule is tagged with it and replays only there. */
+  provider?: "openai" | "chatgpt";
 }
 
 interface CallState {
@@ -65,6 +67,7 @@ export function responsesStreamPacer(value: unknown): string | null {
  */
 export class OpenAIResponsesStreamTranslator {
   private readonly segmentId: string;
+  private readonly provider: "openai" | "chatgpt";
   private readonly calls = new Map<number, CallState>();
   private started = false;
   private ended = false;
@@ -81,6 +84,7 @@ export class OpenAIResponsesStreamTranslator {
   constructor(options: OpenAIResponsesStreamTranslatorOptions) {
     if (options.segmentId.trim().length === 0) throw new Error("segmentId must be non-empty.");
     this.segmentId = options.segmentId;
+    this.provider = options.provider ?? "openai";
   }
 
   translate(value: unknown): AssistantStreamEvent[] {
@@ -294,7 +298,7 @@ export class OpenAIResponsesStreamTranslator {
     }
     if (reasoningItems.length === 0 && itemRefs.length === 0) return null;
     const candidate: OpenAIReplayCapsule = {
-      provider: "openai",
+      provider: this.provider,
       version: 1,
       model: this.model ?? "unknown",
       reasoningItems,

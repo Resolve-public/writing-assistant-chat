@@ -383,7 +383,9 @@ export async function prepareApiMessages(
     rewrittenQuery,
     messages,
     replayEvidence: historyProjection.replayEvidence,
-    ...(activeProvider === "openai" && conversationId ? { promptCacheKey: conversationId } : {}),
+    ...((activeProvider === "openai" || activeProvider === "chatgpt") && conversationId
+      ? { promptCacheKey: conversationId }
+      : {}),
     tools,
     ...(allowedToolNames ? { allowedToolNames } : {}),
     ...(toolSearch ? { toolSearch } : {}),
