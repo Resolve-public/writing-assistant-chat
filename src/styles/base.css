@@ -93,9 +93,13 @@
   --lmsa-brand-color: #d97757;
 }
 
-/* The ChatGPT plan shows OpenAI's logomark, so it wears OpenAI's tint. */
+/*
+ * The ChatGPT plan shows the same logomark as OpenAI, so colour is what tells them apart.
+ * OpenAI keeps its green; ChatGPT is monochrome, as OpenAI's Sign in with ChatGPT branding is
+ * (black or white), drawn in the theme's text colour so it reads in light and dark themes.
+ */
 .lmsa-brand-tint-chatgpt {
-  --lmsa-brand-color: #10a37f;
+  --lmsa-brand-color: var(--text-normal);
 }
 .lmsa-ui-surface {
   @apply lmsa:rounded-2xl lmsa:border lmsa:border-obsidian-border lmsa:bg-obsidian-surface-primary lmsa:shadow-panel;
