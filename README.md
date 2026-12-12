@@ -26,8 +26,8 @@ machine unless you point it somewhere.
 - **Edits you review.** Changes arrive as diffs, hunk by hunk, and land in the open note only after
   you approve. New files, moves, and deletions go through the same gate. Deleting means trash, never
   delete.
-- **Local first, multi-provider.** LM Studio, Anthropic, OpenAI, or the Claude Code CLI, with saved
-  model profiles you can switch mid-conversation.
+- **Local first, multi-provider.** LM Studio, Anthropic, the Claude Code CLI, OpenAI, or your
+  ChatGPT plan, with saved model profiles you can switch mid-conversation.
 - **Theme friendly.** The panel is styled with your Obsidian theme's own variables, so it takes on
   whatever theme you run and tries to blend in rather than stand out.
 - **Transparent about cost.** Token counts and cost estimates from the providers that bill you, and
@@ -90,8 +90,9 @@ is hard-coded; it reads the theme's variables like the rest of the app.
 |----------|---------------|---------------|
 | **LM Studio** | On your machine | [LM Studio](https://lmstudio.ai) with a model loaded. No account, no key. |
 | **Anthropic** | Cloud | An API key from [console.anthropic.com](https://console.anthropic.com). Metered, billed to you. |
-| **OpenAI** | Cloud, or any OpenAI-compatible endpoint | An API key from [platform.openai.com](https://platform.openai.com). Metered, billed to you. |
 | **Claude Code** | The local `claude` CLI, which calls Anthropic | The [Claude Code](https://claude.com/claude-code) CLI installed and signed in. Uses your subscription, no key. |
+| **OpenAI** | Cloud, or any OpenAI-compatible endpoint | An API key from [platform.openai.com](https://platform.openai.com). Metered, billed to you. Only the models your key can use are listed. |
+| **ChatGPT** | Cloud, through OpenAI | A ChatGPT plan. Sign in with ChatGPT in your browser, once per vault. Uses your plan, no key. |
 
 Requires Obsidian 1.13 or later on desktop.
 
@@ -107,8 +108,8 @@ under **Community plugins**.
 ## First run
 
 1. Open **Settings > Writing Assistant Chat > Providers** and set up one provider. LM Studio is
-   discovered from its local server, Anthropic and OpenAI take an API key, and Claude Code needs the
-   `claude` CLI on your `PATH`.
+   discovered from its local server, Anthropic takes an API key, Claude Code needs the `claude` CLI
+   on your `PATH`, OpenAI takes an API key, and ChatGPT signs in through your browser.
 2. Open the panel from the ribbon icon or the **Open chat** command.
 3. Pick a model in the panel header, open a note, and ask something about it.
 
@@ -124,15 +125,18 @@ tool results the model reads go to the provider you enabled:
 
 | Provider | Endpoint | Used for |
 |----------|----------|----------|
-| Anthropic | `api.anthropic.com` | Chat |
-| OpenAI | `api.openai.com`, or your custom base URL | Chat, embeddings |
 | LM Studio | `localhost` (configurable) | Chat, embeddings, model discovery |
+| Anthropic | `api.anthropic.com` | Chat |
 | Claude Code | The local `claude` CLI, which calls Anthropic | Agentic chat; the CLI runs its own tool loop |
+| OpenAI | `api.openai.com`, or your custom base URL | Chat, embeddings, the list of models your key can use |
+| ChatGPT | `auth.openai.com` to sign in, `api.openai.com` for the rest | Sign-in, chat, the list of models your plan offers |
 
-- API keys are kept in Obsidian's secret storage on your device and sent only to their own provider.
+- API keys and ChatGPT sign-in tokens are kept in Obsidian's secret storage on your device and sent
+  only to their own provider.
 - Conversations, the retrieval index, and the knowledge graph are stored locally.
 - No telemetry, no analytics, and no requests beyond the provider you chose. Pricing tables and
-  model catalogs ship with each release; nothing is fetched at runtime.
+  model catalogs ship with each release. The only lookups at runtime are model lists, asked of the
+  provider you enabled.
 - The plugin is free. Cloud usage is metered against your own key or subscription, including
   OpenAI embeddings if you pick them for retrieval.
 
@@ -144,6 +148,12 @@ installs, or updates one. The CLI keeps its own login, configuration, and per-co
 files in its home folder (`~/.claude`), outside the vault, and the plugin relies on those to resume a
 conversation after a restart. Every other tool the model is given (read, edit, create, move, trash)
 is restricted to paths inside your vault.
+
+**Signing in with ChatGPT opens your browser and a local port.** The sign-in page is OpenAI's own,
+in your default browser. To receive its answer, the plugin listens on `127.0.0.1` (port 1455 the
+first time) only until the sign-in finishes, you cancel it, or ten minutes pass. Signing out asks
+OpenAI to revoke the sign-in and removes it from this vault. You can also remove access from
+ChatGPT's settings.
 
 ## Support
 

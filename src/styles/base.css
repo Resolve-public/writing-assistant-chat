@@ -92,6 +92,11 @@
 .lmsa-brand-tint-claudecode {
   --lmsa-brand-color: #d97757;
 }
+
+/* The ChatGPT plan shows OpenAI's logomark, so it wears OpenAI's tint. */
+.lmsa-brand-tint-chatgpt {
+  --lmsa-brand-color: #10a37f;
+}
 .lmsa-ui-surface {
   @apply lmsa:rounded-2xl lmsa:border lmsa:border-obsidian-border lmsa:bg-obsidian-surface-primary lmsa:shadow-panel;
 }
