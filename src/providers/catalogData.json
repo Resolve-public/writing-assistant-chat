@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-09",
+  "asOf": "2026-12-12",
   "source": "https://openrouter.ai/api/v1/models",
   "providers": {
     "anthropic": [
@@ -243,17 +243,6 @@
           "minimal",
           "low",
           "medium",
-          "high"
-        ]
-      },
-      {
-        "modelId": "gpt-5-pro",
-        "name": "GPT-5 Pro",
-        "role": "completion",
-        "contextWindowSize": 400000,
-        "vision": true,
-        "sampling": false,
-        "reasoningEfforts": [
           "high"
         ]
       },
@@ -790,20 +779,19 @@
         ]
       },
       {
-        "modelId": "o3",
-        "name": "o3",
+        "modelId": "gpt-6.3-astra",
+        "name": "GPT-6.3 Astra",
         "role": "completion",
-        "contextWindowSize": 200000,
+        "contextWindowSize": 1050000,
         "vision": true,
-        "sampling": false
-      },
-      {
-        "modelId": "o3-pro",
-        "name": "o3 Pro",
-        "role": "completion",
-        "contextWindowSize": 200000,
-        "vision": true,
-        "sampling": false
+        "sampling": false,
+        "reasoningEfforts": [
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
       },
       {
         "modelId": "text-embedding-3-large",

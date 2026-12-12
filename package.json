@@ -1,6 +1,6 @@
 {
   "name": "writing-assistant-chat",
-  "version": "1.5.11",
+  "version": "1.6.0",
   "description": "Obsidian plugin: Writing Assistant Chat",
   "main": "main.js",
   "scripts": {
