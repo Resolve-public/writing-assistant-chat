@@ -10,6 +10,10 @@
 //   models, temperature with an effort, an image in a tool result, and a resend after a credit
 //   refusal. Unlike the other suites its record keeps the output items and every event payload.
 //
+// - Model list only (the account model discovery plan, Stage 0): the account's whole model list
+//   against the catalog, how the catalog's rules would treat each model the catalog lacks, and no
+//   model request at all, so it costs nothing.
+//
 // Each probe is sent once to each catalog model the account can reach.
 //
 //   npm run probe:openai
@@ -27,11 +31,14 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createTerminal, isTerminalClosed } from "../driver/lib/picker.mjs";
+import { EXCLUDED_MODEL_IDS, PROVIDER_PATTERNS } from "../../scripts/catalogSync.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
 const OUT_DIR = join(HERE, "out");
 const API = "https://api.openai.com/v1";
+/** The first menu's choice that lists the account's models and sends nothing else. */
+const LISTING_ONLY = Symbol("listing only");
 
 /** Enough for a one-word answer; reasoning models usually spend it thinking and end incomplete. */
 const TEXT_CAP = 64;
@@ -341,14 +348,15 @@ const CHAT_EFFORT_PROBES = [
 
 // ─── the network ────────────────────────────────────────────────────────────────────────────
 
-async function listAccountModels(key) {
+/** The account's model list as OpenAI returns it, `{ data: [{ id, object, created, owned_by }] }`. */
+async function listAccountEntries(key) {
   const res = await fetch(`${API}/models`, { headers: { Authorization: `Bearer ${key}` } });
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const message = redact(body?.error?.message) ?? `HTTP ${res.status}`;
     throw new Error(`Listing models failed: ${message}`);
   }
-  return new Set((body?.data ?? []).map((model) => model.id));
+  return Array.isArray(body?.data) ? body.data : [];
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1026,6 +1034,89 @@ function catalogModels() {
     .map((entry) => entry.modelId);
 }
 
+function catalogEmbeddingModels() {
+  const catalog = JSON.parse(readFileSync(join(ROOT, "src/providers/catalogData.json"), "utf8"));
+  return catalog.providers.openai
+    .filter((entry) => entry.role === "embedding")
+    .map((entry) => entry.modelId);
+}
+
+/** Owners OpenAI itself uses. Any other owner names the account's organisation. */
+const PUBLIC_OWNERS = new Set(["system", "openai", "openai-internal"]);
+
+/**
+ * A fine-tuned model's id and owner carry the account's organisation name
+ * (`ft:<base>:<org>::<id>`), so the record keeps only the base model and that it is a fine-tune.
+ */
+function publicEntry(entry) {
+  const id = String(entry?.id ?? "");
+  if (id.startsWith("ft:")) {
+    return { id: `ft:${id.split(":")[1] ?? "?"}:(organisation removed)`, created: entry.created };
+  }
+  return {
+    id,
+    created: entry?.created,
+    owned_by: PUBLIC_OWNERS.has(entry?.owned_by) ? entry.owned_by : "(organisation removed)",
+  };
+}
+
+/**
+ * How the release-time catalog sync would treat an id: does it match the provider pattern, and
+ * does an exclusion rule drop it. These are the rules Q1 of the discovery plan asks about.
+ */
+function catalogRuleVerdict(id) {
+  if (!PROVIDER_PATTERNS.openai.test(`openai/${id}`)) return "outside the gpt- and o-families";
+  const excluded = id.match(EXCLUDED_MODEL_IDS.openai);
+  if (excluded) return `excluded by the catalog rules (matches "${excluded[0]}")`;
+  return "passes the catalog rules";
+}
+
+/**
+ * Discovery plan, Stage 0: the account's whole model list against the catalog, with no model
+ * request sent. Written to dev/probe/out/ like every record; the maintainer vendors it.
+ */
+function writeListingRecord(terminal, entries) {
+  const account = entries.map(publicEntry).sort((a, b) => a.id.localeCompare(b.id));
+  const accountIds = new Set(entries.map((entry) => entry.id));
+  const completion = catalogModels();
+  const embedding = catalogEmbeddingModels();
+  const catalogIds = new Set([...completion, ...embedding]);
+  const notInCatalog = account
+    .filter((entry) => !catalogIds.has(entry.id))
+    .map((entry) => ({ id: entry.id, verdict: catalogRuleVerdict(entry.id) }));
+  const record = {
+    listedAt: new Date().toISOString(),
+    api: `${API}/models`,
+    note:
+      "Listing only, no model request sent. Fine-tuned ids and non-OpenAI owners are masked " +
+      "because they name the account's organisation.",
+    counts: {
+      account: account.length,
+      catalogCompletion: completion.length,
+      catalogEmbedding: embedding.length,
+      accountNotInCatalog: notInCatalog.length,
+    },
+    catalogCompletionNotOnAccount: completion.filter((id) => !accountIds.has(id)),
+    catalogEmbeddingNotOnAccount: embedding.filter((id) => !accountIds.has(id)),
+    accountNotInCatalog: notInCatalog,
+    account,
+  };
+  mkdirSync(OUT_DIR, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const file = join(OUT_DIR, `openai-model-list-${stamp}.json`);
+  writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+
+  const passing = notInCatalog.filter((entry) => entry.verdict === "passes the catalog rules");
+  terminal.say(
+    `\n  ${account.length} models on the account, ${notInCatalog.length} of them not in the catalog.` +
+      `\n  Of those, ${passing.length} pass the catalog rules and would show if discovery listed them:` +
+      `\n    ${passing.map((entry) => entry.id).join(", ") || "none"}` +
+      `\n  Catalog embedding models not on the account: ` +
+      `${record.catalogEmbeddingNotOnAccount.join(", ") || "none"}`
+  );
+  terminal.say(`  Written to ${relative(ROOT, file)}`);
+}
+
 const isPro = (model) => /-pro$/.test(model);
 
 async function askModels(terminal, reachable, suite) {
@@ -1061,7 +1152,8 @@ async function main() {
     if (!key) throw new Error("No key given.");
 
     terminal.status("listing the account's models");
-    const account = await listAccountModels(key);
+    const entries = await listAccountEntries(key);
+    const account = new Set(entries.map((entry) => entry.id));
     terminal.status("");
     const catalog = catalogModels();
     const reachable = catalog.filter((model) => account.has(model));
@@ -1071,6 +1163,11 @@ async function main() {
     if (reachable.length === 0) throw new Error("No catalog model is reachable with this key.");
 
     const suite = await terminal.choose("Which API", [
+      {
+        label: "Model list only",
+        detail: "record the account's models against the catalog, no request sent, free",
+        value: LISTING_ONLY,
+      },
       { label: "Responses API", detail: "the planned shared client (RFC-0019)", value: SUITES.responses },
       { label: "Chat Completions", detail: "what the shipped provider sends, and a fix", value: SUITES.chat },
       {
@@ -1089,6 +1186,10 @@ async function main() {
         value: SUITES.rebuilt,
       },
     ]);
+    if (suite === LISTING_ONLY) {
+      writeListingRecord(terminal, entries);
+      return;
+    }
     const models = await askModels(terminal, reachable, suite);
     const probes = suite.probes;
     const requests = models.length * probes.length;

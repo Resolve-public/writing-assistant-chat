@@ -234,6 +234,21 @@ export function gatesOnCredential(provider: ProviderOption): boolean {
   }
 }
 
+/** Whether two base URLs name the same address. Case and a trailing slash do not matter. */
+export function sameBaseUrl(a: string, b: string): boolean {
+  const normalize = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();
+  return normalize(a) === normalize(b);
+}
+
+/**
+ * Whether the `openai` provider points at OpenAI itself. Only then does it speak the Responses
+ * API; any other base URL is treated as an OpenAI-compatible gateway, which may implement Chat
+ * Completions only, and keeps that client.
+ */
+export function isOpenAIDefaultBaseUrl(baseUrl: string): boolean {
+  return sameBaseUrl(baseUrl, PROVIDER_DESCRIPTORS.openai.defaultBaseUrl ?? "");
+}
+
 /**
  * Icon id per provider. Lives at the descriptor layer so the Providers tab
  * cards and the chat model selector rail share one source per fact. These are

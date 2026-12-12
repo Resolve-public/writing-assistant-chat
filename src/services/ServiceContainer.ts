@@ -11,13 +11,14 @@ import {
 import { RagService } from "../rag";
 import { GraphService } from "../rag/graph";
 import { MemoryService } from "../memory/MemoryService";
-import { getProviderDescriptor } from "../providers/registry";
+import { getProviderDescriptor, listOpenAIModelIds } from "../providers/registry";
 import type { CredentialStore, KeyedProvider } from "../providers/credentials";
 import { SecretStorageCredentialStore } from "../providers/credentials";
 import { ClaudeCodeService } from "./ClaudeCodeService";
 import { ChatGptAccount } from "./chatgpt/ChatGptAccount";
 import { listenForCallback } from "./chatgpt/loopback";
 import { obsidianChatGptHttp, openInSystemBrowser } from "./chatgpt/platform";
+import { OpenAIModelDiscovery } from "./OpenAIModelDiscovery";
 
 /**
  * Owns construction and lifecycle of all runtime services.
@@ -37,6 +38,8 @@ export class ServiceContainer {
   readonly credentials: CredentialStore;
   /** The ChatGPT plan account (RFC-0019): sign-in, tokens and the plan's model list. */
   readonly chatGptAccount: ChatGptAccount;
+  /** Which models the `openai` key's account, or a gateway, serves. */
+  readonly openAIModels: OpenAIModelDiscovery;
 
   constructor(
     private readonly app: App,
@@ -68,6 +71,14 @@ export class ServiceContainer {
       retainedLegacyKeys,
       this.chatGptAccount,
     );
+    this.openAIModels = new OpenAIModelDiscovery({
+      baseUrl: () => this.getSettings().providerSettings.openai.baseUrl,
+      list: (baseUrl) => listOpenAIModelIds(baseUrl, () => this.credentials.resolve("openai")),
+      save: async (cache) => {
+        this.getSettings().openAIModelCache = cache;
+        await this.persistSettings?.();
+      },
+    });
     this.conversationStorage = new ConversationStorage(app, pluginDir);
     this.modelAvailability = new ModelAvailabilityService(
       () => this.getSettings().providerSettings,
@@ -128,6 +139,9 @@ export class ServiceContainer {
     // The plan's model list changes as OpenAI ships models; refresh it once per load. One
     // GET, not inference, and only for an account that can use it.
     if (this.chatGptAccount.state() === "ready") void this.chatGptAccount.refreshModels();
+    // The account's OpenAI models change between releases (the discovery plan's D5), so the
+    // same once-per-load refresh. A failure keeps the last list and never throws.
+    if (s.providerSettings.openai.enabled) void this.openAIModels.refresh();
   }
 
   /**

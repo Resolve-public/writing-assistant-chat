@@ -34,6 +34,7 @@ import {
 } from "./actionLedgerReview";
 import { ActionLedgerEvidenceView } from "./ActionLedgerEvidenceView";
 import { setTextWithLinks } from "./linkSegments";
+import { StreamReveal, continuedRevealStart } from "./streamReveal";
 
 export interface AssistantTurnViewRefreshOptions {
   actionLedger?: readonly ToolActionLedgerEntry[];
@@ -109,6 +110,10 @@ export class AssistantTurnView {
     control: ActionReviewControl,
   ) => void = () => undefined;
   private destroyed = false;
+  /** Paced reveals of streaming prose items, by item ID. Empty once the turn stops streaming. */
+  private readonly reveals = new Map<string, StreamReveal>();
+  private revealFrame: number | null = null;
+  private lastRevealAt: number | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -264,6 +269,7 @@ export class AssistantTurnView {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.stopReveals();
     this.renderSequencer.destroy();
     for (const state of this.itemStates.values()) {
       state.destroy();
@@ -297,8 +303,14 @@ export class AssistantTurnView {
       }),
       model.items,
     );
+    // What removed items were showing, so a replacement can continue rather than retype it.
+    const removedShown = plan.removed.flatMap((itemId) => {
+      const reveal = this.reveals.get(itemId);
+      return reveal && reveal.text.length > 0 ? [reveal.text] : [];
+    });
     for (const itemId of plan.removed) this.removeItem(itemId);
     const changed = new Set([...plan.added, ...plan.updated]);
+    const streaming = model.status === "streaming";
 
     const proseRenders: Promise<void>[] = [];
     let cursor = this.listEl.firstElementChild;
@@ -319,17 +331,26 @@ export class AssistantTurnView {
       } else {
         cursor = cursor.nextElementSibling;
       }
-      if (created || changed.has(item.id)) {
+      // A prose item still mid-reveal when the turn stops streaming is shown in full,
+      // even if this snapshot did not change it.
+      const unrevealed = !streaming && this.reveals.has(item.id);
+      if (created || changed.has(item.id) || unrevealed) {
         this.updateItemIdentity(state, item);
         this.updateMarker(state, item);
         if (item.type === "prose") {
-          proseRenders.push(this.updateProse(state, item.text));
+          proseRenders.push(
+            this.updateProse(
+              state,
+              streaming ? this.pacedText(item.id, item.text, removedShown) : item.text,
+            ),
+          );
         } else {
           this.updateTool(state, item);
         }
       }
       cursor = state.itemEl.nextElementSibling;
     }
+    if (!streaming) this.stopReveals();
     this.itemOrder = plan.order;
     this.renderItems = new Map(
       model.items.map((item) => [item.id, item]),
@@ -553,6 +574,64 @@ export class AssistantTurnView {
       });
     this.pendingRenders.add(render);
     return render;
+  }
+
+  /**
+   * Hand a streaming prose item's arrived text to its reveal, and return what to show now. A
+   * new item continues from what a removed one was showing when its text begins with it; each
+   * removed item's text is used once.
+   */
+  private pacedText(itemId: string, text: string, removedShown: string[]): string {
+    let reveal = this.reveals.get(itemId);
+    if (!reveal) {
+      const start = continuedRevealStart(removedShown, text);
+      if (start.length > 0) removedShown.splice(removedShown.indexOf(start), 1);
+      reveal = new StreamReveal(start);
+      this.reveals.set(itemId, reveal);
+    }
+    reveal.setTarget(text);
+    if (!reveal.caughtUp) this.scheduleReveal();
+    return reveal.text;
+  }
+
+  /**
+   * One frame at a time, and only while some reveal is behind, so nothing runs at
+   * rest.
+   */
+  private scheduleReveal(): void {
+    if (this.revealFrame !== null || this.destroyed) return;
+    this.revealFrame = window.requestAnimationFrame((now) => this.tickReveal(now));
+  }
+
+  private tickReveal(now: number): void {
+    this.revealFrame = null;
+    if (this.destroyed) return;
+    const elapsed = this.lastRevealAt === null ? 0 : now - this.lastRevealAt;
+    this.lastRevealAt = now;
+    const renders: Promise<void>[] = [];
+    let behind = false;
+    for (const [itemId, reveal] of this.reveals) {
+      const state = this.itemStates.get(itemId);
+      if (!state) continue;
+      if (reveal.advance(elapsed)) renders.push(this.updateProse(state, reveal.text));
+      if (!reveal.caughtUp) behind = true;
+    }
+    if (behind) {
+      this.scheduleReveal();
+    } else {
+      this.lastRevealAt = null;
+    }
+    if (renders.length === 0) return;
+    void Promise.all(renders).then(() => {
+      if (!this.destroyed) this.onContentChanged();
+    });
+  }
+
+  private stopReveals(): void {
+    if (this.revealFrame !== null) window.cancelAnimationFrame(this.revealFrame);
+    this.revealFrame = null;
+    this.lastRevealAt = null;
+    this.reveals.clear();
   }
 
   /**
@@ -838,6 +917,7 @@ export class AssistantTurnView {
     const state = this.itemStates.get(itemId);
     if (!state) return;
     this.renderSequencer.invalidate(itemId);
+    this.reveals.delete(itemId);
     state.destroy();
     this.markdownRenderer.clear(state.contentEl);
     state.itemEl.remove();

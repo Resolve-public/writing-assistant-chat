@@ -215,6 +215,21 @@ export interface ChatGptModelCache {
   discoveredAt: number | null;
 }
 
+/**
+ * Last-seen list of the model ids the `openai` provider's address serves: OpenAI's own list for
+ * the key's account, or a gateway's list at a custom base URL. Identity only, as LM Studio's
+ * cache is: names, context windows, prices and request facts are read from the shipped catalog
+ * at read time, so a release's catalog applies with no rediscovery. A list taken from another
+ * address than the current one is not used. Every successful discovery replaces it.
+ */
+export interface OpenAIModelCache {
+  modelIds: string[];
+  /** The base URL the list came from. */
+  baseUrl: string;
+  /** Unix epoch ms of the last successful discovery; null = never discovered. */
+  discoveredAt: number | null;
+}
+
 export interface CustomCommand {
   id: string;
   name: string;
@@ -1347,6 +1362,8 @@ export interface PluginSettings {
   lmStudioModelCache: LmStudioModelCache;
   /** Last-seen ChatGPT plan model list (see {@link ChatGptModelCache}). */
   chatGptModelCache: ChatGptModelCache;
+  /** Last-seen OpenAI account or gateway model list (see {@link OpenAIModelCache}). */
+  openAIModelCache: OpenAIModelCache;
   /** Per-provider custom model ids, the cloud cards' escape hatch. */
   customModels: Partial<Record<ProviderOption, CustomModelEntry[]>>;
   /**

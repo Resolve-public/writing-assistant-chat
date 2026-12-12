@@ -29,6 +29,7 @@ import {
   chatGptHeader,
 } from "./chatGptCard";
 import type { ChatGptCardAction } from "./chatGptCard";
+import { openAIModelsView } from "./openAICard";
 import { ApiKeysDisclaimerModal } from "./modals";
 import { Button, createSettingsSection, Dropdown, SettingItem, TextInput, Toggle } from "./ui";
 
@@ -143,6 +144,7 @@ function keyRowDesc(plugin: WritingAssistantChat, provider: KeyedProvider): stri
 }
 
 /** Models this provider would contribute to selection (catalog/cache + custom). */
+/** Every model the provider contributes, chat and embedding, custom entries included. */
 function providerModelCount(plugin: WritingAssistantChat, provider: ProviderOption): number {
   const custom = plugin.settings.customModels[provider]?.length ?? 0;
   return (
@@ -150,6 +152,14 @@ function providerModelCount(plugin: WritingAssistantChat, provider: ProviderOpti
     providerEmbeddingModels(plugin.settings, provider).length +
     custom
   );
+}
+
+/** The models a conversation can pick: the "available in chat" count, so embeddings are left out. */
+function providerChatModelCount(plugin: WritingAssistantChat, provider: ProviderOption): number {
+  const custom = (plugin.settings.customModels[provider] ?? []).filter(
+    (entry) => entry.role === "completion",
+  ).length;
+  return providerCompletionModels(plugin.settings, provider).length + custom;
 }
 
 async function reconfigureKnowledgeServices(plugin: WritingAssistantChat): Promise<void> {
@@ -368,15 +378,17 @@ function buildHeaderState(
   detection: ClaudeCodeDetection | "pending" | null,
 ): ProviderHeaderState {
   const enabled = plugin.settings.providerSettings[provider].enabled;
-  const count = providerModelCount(plugin, provider);
-  const models = `${count} model${count === 1 ? "" : "s"}`;
+  const countText = (count: number) => `${count} model${count === 1 ? "" : "s"}`;
+  // Every status but LM Studio's says "available in chat", which an embedding model is not.
+  const models = countText(providerChatModelCount(plugin, provider));
 
   switch (provider) {
     case "lmstudio": {
+      const count = providerModelCount(plugin, provider);
       const discovered = plugin.settings.lmStudioModelCache.discoveredAt !== null;
       if (!enabled) return { dot: "warn", status: "Disabled" };
       if (!discovered || count === 0) return { dot: "warn", status: "No models discovered yet" };
-      return { dot: "ok", status: `Local server · ${models} last seen` };
+      return { dot: "ok", status: `Local server · ${countText(count)} last seen` };
     }
     case "claudecode": {
       if (detection === "pending" || detection === null) {
@@ -476,6 +488,12 @@ function renderKeyedCloudBody(
     if (id.length > 0 && !hadId) await requestEnabled(true);
     else if (id.length === 0) await applyEnabled(false);
 
+    // A newly linked key may belong to another account, so its models are listed again, and
+    // the card redraws with them when the listing lands.
+    if (provider === "openai" && id.length > 0) {
+      void plugin.services.openAIModels.refresh().then(refresh);
+    }
+
     // The row's description is built once per render, so a resolved relocation needs a
     // rebuild rather than a header sync to stop describing a problem that is now fixed.
     if (migrationResolved) refresh();
@@ -501,11 +519,90 @@ function renderKeyedCloudBody(
           await plugin.saveSettings();
           plugin.services.modelAvailability.invalidate();
         });
+        // A new address serves its own models. Listed once the field is left, not per keystroke.
+        text.inputEl.addEventListener("change", () => {
+          if (providerSettings.apiKeySecretId.length === 0) return;
+          void plugin.services.openAIModels.refresh().then(refresh);
+        });
       });
+    renderOpenAIModels(body, plugin, refresh);
+  } else {
+    renderCatalogList(body, plugin, provider);
   }
 
-  renderCatalogList(body, plugin, provider);
   renderCustomModels(body, plugin, provider, refresh);
+}
+
+/**
+ * The models the `openai` provider offers: the catalog until its address has been listed, then
+ * what that address serves (the account model discovery plan). Read through the same helpers
+ * the picker uses, so the card and the picker cannot disagree.
+ */
+function renderOpenAIModels(
+  body: HTMLElement,
+  plugin: WritingAssistantChat,
+  rerender: () => void,
+): void {
+  const settings = plugin.settings;
+  const discovery = plugin.services.openAIModels;
+  const view = openAIModelsView(
+    settings.openAIModelCache,
+    settings.providerSettings.openai.baseUrl,
+    discovery.lastOutcome(),
+    Date.now(),
+  );
+
+  const section = body.createDiv({ cls: "lmsa-provider-models" });
+  const headerRow = section.createDiv({ cls: "lmsa-provider-models-header" });
+  headerRow.createSpan({ cls: "lmsa-provider-models-title", text: "Models" });
+  headerRow.createSpan({ cls: "lmsa-provider-models-meta", text: view.meta });
+
+  if (settings.providerSettings.openai.apiKeySecretId.length > 0) {
+    const button = new Button(headerRow).setButtonText("Refresh");
+    button.onClick(async () => {
+      button.buttonEl.disabled = true;
+      button.setButtonText("Checking…");
+      await discovery.refresh();
+      rerender();
+    });
+  }
+
+  if (view.problem) {
+    section.createEl("p", { cls: "lmsa-provider-models-empty", text: view.problem });
+  }
+
+  const rows: Array<{ name: string; modelId: string; role: ModelRole; context: string | null }> = [
+    ...providerCompletionModels(settings, "openai").map((model) => ({
+      name: model.name,
+      modelId: model.modelId,
+      role: "completion" as const,
+      context: formatContextSize(model.contextWindowSize),
+    })),
+    ...providerEmbeddingModels(settings, "openai").map((model) => ({
+      name: model.name,
+      modelId: model.modelId,
+      role: "embedding" as const,
+      context: null,
+    })),
+  ];
+  if (rows.length === 0) {
+    section.createEl("p", {
+      cls: "lmsa-provider-models-empty",
+      text: "None of the catalog's models are on this account.",
+    });
+    return;
+  }
+
+  const list = section.createDiv({ cls: "lmsa-item-list" });
+  for (const row of rows) {
+    const rowEl = list.createDiv({ cls: "lmsa-item-row lmsa-provider-model-row" });
+    const info = rowEl.createDiv({ cls: "lmsa-item-info" });
+    info.createDiv({ cls: "lmsa-provider-model-name", text: row.name });
+    info.createDiv({ cls: "lmsa-provider-model-id", text: row.modelId });
+    const badges = rowEl.createDiv({ cls: "lmsa-provider-model-badges" });
+    badges.createSpan({ cls: "lmsa-provider-role-chip", text: row.role });
+    if (row.context) badges.createSpan({ cls: "lmsa-provider-context-chip", text: row.context });
+  }
 }
 
 // ---------------------------------------------------------------------------

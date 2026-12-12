@@ -255,6 +255,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   activeProfileIds: { ...DEFAULT_ACTIVE_PROFILE_IDS },
   lmStudioModelCache: { completion: [], embedding: [], discoveredAt: null },
   chatGptModelCache: { completion: [], discoveredAt: null },
+  openAIModelCache: { modelIds: [], baseUrl: "", discoveredAt: null },
   customModels: {},
   modelIdAliases: {},
   commands: [],

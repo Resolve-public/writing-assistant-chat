@@ -1,8 +1,8 @@
 import type { ProviderOption, ProviderSettingsMap } from "../shared/types";
 import type { ChatClient } from "../api/chatClient";
 import type { ProviderDescriptor } from "./types";
-import type { CredentialStore } from "./credentials";
-import { PROVIDER_DESCRIPTORS } from "./descriptors";
+import type { CredentialResolver, CredentialStore } from "./credentials";
+import { PROVIDER_DESCRIPTORS, isOpenAIDefaultBaseUrl } from "./descriptors";
 import { LMStudioClient } from "../api/LMStudioClient";
 import { AnthropicClient } from "../api/AnthropicClient";
 import { OpenAIClient } from "../api/OpenAIClient";
@@ -19,16 +19,6 @@ export function getProviderDescriptor(id: ProviderOption): ProviderDescriptor {
   return PROVIDER_DESCRIPTORS[id];
 }
 
-/**
- * Whether the `openai` provider points at OpenAI itself. Only then does it speak the Responses
- * API; any other base URL is treated as an OpenAI-compatible gateway, which may implement Chat
- * Completions only, and keeps that client. Case and a trailing slash do not matter.
- */
-export function isOpenAIDefaultBaseUrl(baseUrl: string): boolean {
-  const normalize = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();
-  return normalize(baseUrl) === normalize(PROVIDER_DESCRIPTORS.openai.defaultBaseUrl ?? "");
-}
-
 export function createChatClient(
   provider: ProviderOption,
   providerSettings: ProviderSettingsMap,
@@ -43,13 +33,8 @@ export function createChatClient(
   switch (provider) {
     case "anthropic":
       return new AnthropicClient(() => credentials.resolve("anthropic"));
-    case "openai": {
-      const baseUrl = providerSettings.openai.baseUrl;
-      const resolveKey = () => credentials.resolve("openai");
-      return isOpenAIDefaultBaseUrl(baseUrl)
-        ? new OpenAIResponsesClient(apiKeyResponsesProfile(resolveKey, baseUrl))
-        : new OpenAIClient(resolveKey, baseUrl);
-    }
+    case "openai":
+      return createOpenAIClient(providerSettings.openai.baseUrl, () => credentials.resolve("openai"));
     case "lmstudio":
       return new LMStudioClient(
         providerSettings.lmstudio.baseUrl,
@@ -62,4 +47,28 @@ export function createChatClient(
     default:
       return assertNever(provider);
   }
+}
+
+/** OpenAI itself speaks Responses; a gateway keeps Chat Completions (ADR-0042). */
+function createOpenAIClient(
+  baseUrl: string,
+  resolveKey: CredentialResolver,
+): OpenAIResponsesClient | OpenAIClient {
+  return isOpenAIDefaultBaseUrl(baseUrl)
+    ? new OpenAIResponsesClient(apiKeyResponsesProfile(resolveKey, baseUrl))
+    : new OpenAIClient(resolveKey, baseUrl);
+}
+
+/**
+ * The model ids the `openai` provider's address serves: the key's account at OpenAI, or a
+ * gateway's list. One `GET /models` through the same client a chat request would use, so it
+ * meets the same address, key and transport.
+ */
+export async function listOpenAIModelIds(
+  baseUrl: string,
+  resolveKey: CredentialResolver,
+  signal?: AbortSignal,
+): Promise<string[]> {
+  const models = await createOpenAIClient(baseUrl, resolveKey).listModels(signal);
+  return models.map((model) => model.id);
 }

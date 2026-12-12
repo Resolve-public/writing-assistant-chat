@@ -25,6 +25,7 @@ import type {
   LmStudioModelCache,
   Memory,
   ModelRole,
+  OpenAIModelCache,
   PluginSettings,
   ProviderOption,
   ProviderProfile,
@@ -497,6 +498,23 @@ function normalizeChatGptModelCache(data: LegacyPersistedSettings | null): ChatG
   };
 }
 
+/**
+ * A saved list without a usable address or time counts as never discovered, so the read path
+ * falls back to the catalog rather than trusting a list it cannot place.
+ */
+function normalizeOpenAIModelCache(data: LegacyPersistedSettings | null): OpenAIModelCache {
+  const raw: unknown = data?.openAIModelCache;
+  const empty: OpenAIModelCache = { modelIds: [], baseUrl: "", discoveredAt: null };
+  if (typeof raw !== "object" || raw === null) return empty;
+  const cache = raw as Record<string, unknown>;
+  if (typeof cache.baseUrl !== "string" || cache.baseUrl.trim().length === 0) return empty;
+  if (typeof cache.discoveredAt !== "number" || !Array.isArray(cache.modelIds)) return empty;
+  const ids = cache.modelIds.filter(
+    (id): id is string => typeof id === "string" && id.trim().length > 0,
+  );
+  return { modelIds: [...new Set(ids)], baseUrl: cache.baseUrl, discoveredAt: cache.discoveredAt };
+}
+
 /** The capabilities a ChatGPT row keeps, each dropped when its saved value is malformed. */
 function chatGptRowCapabilities(row: Record<string, unknown>): Partial<CompletionModel> {
   const efforts = Array.isArray(row.reasoningEfforts)
@@ -700,6 +718,7 @@ export function normalizePluginSettings(data: Partial<PluginSettings> | null): P
 
   const lmStudioModelCache = normalizeLmStudioModelCache(data, legacyCompletion, legacyEmbedding);
   const chatGptModelCache = normalizeChatGptModelCache(data);
+  const openAIModelCache = normalizeOpenAIModelCache(data);
   const customModels = normalizeCustomModels(data, legacyCompletion, legacyEmbedding);
   const modelIdAliases = normalizeModelIdAliases(data, legacyCompletion, legacyEmbedding);
 
@@ -752,6 +771,7 @@ export function normalizePluginSettings(data: Partial<PluginSettings> | null): P
         : DEFAULT_SETTINGS.maxContextChars,
     lmStudioModelCache,
     chatGptModelCache,
+    openAIModelCache,
     customModels,
     modelIdAliases,
     commands,
